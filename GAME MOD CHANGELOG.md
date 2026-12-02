@@ -1,6 +1,6 @@
 # Magical Girl Celesphonia — Three-in-One 3.3.5
 
-## Creator's English changelog (releases v1.01–v1.071)
+## Creator's English changelog (releases v1.01–Ver1.081)
 
 These are English translations of developer **Tian Ying (天影)**'s announcements
 dated October 3–18, 2026. They describe **game-mod versions**, not the Windows
@@ -114,6 +114,21 @@ The date above records when these notes/files were supplied locally, not an inde
 1. Fixed the missing portrait artwork for **Glossy Black Gloves**.
 
 Translated from the bundled creator log: `Ver1.071 — 修复缺少“油光黑丝手套”立绘的问题`. The date records local receipt of the archive; the creator's publication date was not independently supplied.
+
+### Ver1.08 — November 29, 2026
+
+1. Fixed mismatches between the character sprites and CGs in some H scenes.
+2. Fixed the hypnosis debuff display after losing to the principal.
+3. Revised Mashiro's dialogue to fit the story, restored her identity as a succubus, and gave her ending CG more depth.
+4. All café staff, including Mashiro and Amane, now wear maid outfits on shift. This matches the story's detail that Mashiro leaves her battle outfit off at work.
+5. Added sex-work CG variants for the different outfits.
+6. In the trial version, defeating Herheltz now unlocks all cosplay outfits for purchase. The city is already inaccessible by the time Chapter 6 unlocks lab access.
+
+### Ver1.081 — November 29, 2026
+
+1. Fixed a bug where repeatedly using the Smutty Book past the current time slot's limit stopped it from increasing Lust in later time slots.
+
+The supplied Telegram announcements match the creator log bundled with Ver1.081.
 
 ## Source and terminology
 

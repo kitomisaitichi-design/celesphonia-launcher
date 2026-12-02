@@ -26,15 +26,56 @@ for name,b in sorted(payload.items()):
         prior=canonical[digest];assert payload[prior]==b
         aliases[name]=prior
     else:canonical[digest]=name
-report={'format':1,'files':{name:sha(b) for name,b in sorted(payload.items())},'aliases':aliases}
-payload['release.json']=json.dumps(report,sort_keys=True,separators=(',',':')).encode()
+def matching_prefix(left, right):
+    low, high = 0, min(len(left), len(right))
+    while low < high:
+        middle = (low + high + 1) // 2
+        if left[:middle] == right[:middle]:
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
+def matching_ends(left, right):
+    prefix = matching_prefix(left, right)
+    suffix = matching_prefix(left[prefix:][::-1], right[prefix:][::-1])
+    return prefix, suffix
+
+
+# Store only the differing middle when dictionaries share long exact spans.
+# The public files and every logical file hash remain byte-for-byte complete.
+stored = {}
+splices = []
+dictionaries = {}
+for name, data in sorted(payload.items()):
+    if name in aliases:
+        continue
+    stored[name] = data
+    if not name.endswith('/dictionary.json'):
+        continue
+    candidates = (matching_ends(data, previous) + (base,) for base, previous in dictionaries.items())
+    prefix, suffix, base = max(candidates, key=lambda x: x[0] + x[1], default=(0, 0, None))
+    if prefix + suffix >= 64 * 1024:
+        stored[name] = data[prefix:len(data) - suffix]
+        splices.append({'file': name, 'base': base, 'prefix': prefix, 'suffix': suffix})
+    dictionaries[name] = data
+
+report={'format':1,'files':{name:sha(b) for name,b in sorted(payload.items())},
+        'aliases':aliases,'splices':splices}
+stored['release.json']=json.dumps(report,sort_keys=True,separators=(',',':')).encode()
 dest=HOME/'Tests/embedded-english-release.zip'
 with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-    for name,b in sorted(payload.items()):
-        if name in aliases:continue
+    for name,b in sorted(stored.items()):
         info=zipfile.ZipInfo(name,(2000,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED
         z.writestr(info,b,compresslevel=9)
 with zipfile.ZipFile(dest) as z:
-    recovered={name:z.read(aliases.get(name,name)) for name in report['files']}
-    assert all(recovered[name]==b for name,b in payload.items() if name!='release.json')
-print('Verified embedded English snapshot:',len(report['files']),'files;',len(aliases),'byte-identical aliases;',dest.stat().st_size,'bytes')
+    recovered={name:z.read(name) for name in z.namelist() if name!='release.json'}
+    for patch in splices:
+        base = recovered[patch['base']]
+        name, prefix, suffix = patch['file'], patch['prefix'], patch['suffix']
+        recovered[name] = base[:prefix] + recovered[name] + base[len(base) - suffix:]
+    recovered.update({name: recovered[base] for name, base in aliases.items()})
+    assert recovered == payload
+print('Verified embedded English snapshot:',len(report['files']),'files;',len(aliases),
+      'byte-identical aliases;',len(splices),'shared dictionaries;',dest.stat().st_size,'bytes')

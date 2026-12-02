@@ -340,3 +340,11 @@ Select **Three-in-one 3.3.5 Ver1.071**. Clean GoRPG 1.23 plus the 1.071 creator 
 Trial, 1.01, 1.02, 1.03, 1.04, 1.051, 1.052, 1.053, 1.06, 1.061 and 1.07 are supported forward save sources. Upgrades create an independent target and copy backed-up saves. Keep all parts of split downloads together and select the first volume. CH, Maple and 3.3.4 remain separate save families, although their matching original files can contribute to reconstruction.
 
 The full target has **11,741 native files**, including **5,174 creator-overlay files**. Compared with 1.07, nine portrait PNGs were added, CommonEvents.json and States.json changed, and the creator log was updated. The English dictionary and display catalog are unchanged because no supported display strings were added. Existing partial English coverage and local translation choices apply independently.
+
+## Ver1.081 — direct installs, mixed originals and save carryover
+
+Select **Three-in-one 3.3.5 Ver1.081**. For a fresh install, choose **Original files / creator bundle** and add clean GoRPG 1.23 and the creator's 1.081 archive. The original Telegram archive is supported with its downloaded name.
+
+To upgrade, select an earlier Three-in-One 3.3.5 profile and choose **Upgrade & carry saves**. Add the 1.081 archive or combine original archives, extracted folders and individual files if detection is incomplete. The launcher verifies the complete target and installs it in a separate folder. You can skip intermediate versions.
+
+The game language and optional English overlay are separate from the launcher's language. Ver1.08 is covered in the bundled creator notes. The verified installation target for this update is Ver1.081.

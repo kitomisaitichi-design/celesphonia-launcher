@@ -1,5 +1,12 @@
 # Launcher updates
 
+## 1.0.49 — Three-in-One Ver1.081
+
+- Detects Ver1.081 and verifies its **5,230 creator files / 11,797 native files**. Install with **GoRPG 1.23 + the 1.081 creator bundle**, or combine exact originals from archives, folders and individual files.
+- Upgrades from all 12 supported earlier Three-in-One 3.3.5 builds with save carryover, including 1.071. No intermediate version is required.
+- Adds 41 English display entries across Mashiro's story, café choices, skills, items, and the enemy and status notes. Existing English adapters and Local TL layers still work with their version-specific catalogs. English coverage remains partial.
+- Includes both creator changelogs and shares identical dictionary bytes in the launcher so the normal updater can deliver the new release. See the [Ver1.081 release trace](docs/v1081-support-trace.md).
+
 ## 1.0.48 — Three-in-One Ver1.071
 
 - Adds Ver1.071 detection and its complete target of **5,174 creator files / 11,741 native files**. Install directly from **GoRPG 1.23 + the 1.071 bundle**, or combine exact original archives, extracted folders and individual files. Mislabelled RAR and split-archive handling reuse the existing source discovery.

@@ -22,6 +22,9 @@ public static class EnglishRelease {
         var manifest=Store.Json.Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(result["release.json"]));
         var files=manifest["files"] as Dictionary<string,object>;
         if(Convert.ToInt32(manifest["format"])!=1||files==null||!files.ContainsKey("EnglishRuntime.js"))throw new IOException("Invalid bundled English release.");
+        object spliceObject;
+        if(manifest.TryGetValue("splices",out spliceObject))
+            RestoreDictionaryBytes(result,files,spliceObject);
         // Identical pack files share one embedded byte array. Public packs keep
         // their complete historical layout and every logical hash stays strict.
         object aliasObject;
@@ -46,6 +49,33 @@ public static class EnglishRelease {
             throw new IOException("Incomplete bundled English release.");
         foreach(var file in files)if(!result.ContainsKey(file.Key)||Hash(result[file.Key])!=Convert.ToString(file.Value))throw new IOException("Bundled English release failed integrity verification: "+file.Key);
         return result;
+    }
+    static void RestoreDictionaryBytes(Dictionary<string,byte[]> data,Dictionary<string,object> files,object value){
+        var splices=value as System.Collections.IList;
+        if(splices==null)throw new IOException("Invalid bundled dictionary splices.");
+        var restored=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var entry in splices){
+            var splice=entry as Dictionary<string,object>;
+            if(splice==null)throw new IOException("Invalid bundled dictionary splice.");
+            string file=Convert.ToString(splice["file"]),source=Convert.ToString(splice["base"]);
+            int prefix=Convert.ToInt32(splice["prefix"]),suffix=Convert.ToInt32(splice["suffix"]);
+            byte[] basis,middle;
+            if(file==source||!file.StartsWith("English/",StringComparison.Ordinal)||
+               !file.EndsWith("/dictionary.json",StringComparison.Ordinal)||
+               !source.StartsWith("English/",StringComparison.Ordinal)||
+               !source.EndsWith("/dictionary.json",StringComparison.Ordinal)||
+               !files.ContainsKey(file)||!files.ContainsKey(source)||
+               !data.TryGetValue(file,out middle)||!data.TryGetValue(source,out basis)||
+               prefix<0||suffix<0||(long)prefix+suffix>basis.Length||
+               (long)prefix+suffix+middle.Length>32*1024*1024||
+               !restored.Add(file)||Hash(basis)!=Convert.ToString(files[source]))
+                throw new IOException("Invalid shared dictionary bytes: "+file);
+            var complete=new byte[prefix+middle.Length+suffix];
+            Buffer.BlockCopy(basis,0,complete,0,prefix);
+            Buffer.BlockCopy(middle,0,complete,prefix,middle.Length);
+            Buffer.BlockCopy(basis,basis.Length-suffix,complete,prefix+middle.Length,suffix);
+            data[file]=complete; // Load verifies the completed bytes against the manifest.
+        }
     }
     public static byte[] Read(string id,string name){return bundled.Value["English/"+id+"/"+name];}
     public static byte[] Runtime(){return bundled.Value["EnglishRuntime.js"];}

@@ -86,6 +86,7 @@ jobs:
               'NativeReferenceFiles-three-in-one-3-3-5-v1-061.json': ('three-in-one-3-3-5-v1-061', 11738),
               'NativeReferenceFiles-three-in-one-3-3-5-v1-07.json': ('three-in-one-3-3-5-v1-07', 11732),
               'NativeReferenceFiles-three-in-one-3-3-5-v1-071.json': ('three-in-one-3-3-5-v1-071', 11741),
+              'NativeReferenceFiles-three-in-one-3-3-5-v1-081.json': ('three-in-one-3-3-5-v1-081', 11797),
             }
             for name, (ident, expected_count) in native_refs.items():
               content = pathlib.Path(name).read_bytes()
@@ -123,7 +124,7 @@ jobs:
             assert b'celesphonia-english/images/' in runtime, 'Help image redirection missing'
             assert b'English/ImageLocalization/manifest.json' in executable, 'Embedded localized artwork missing'
             artwork = json.loads(pathlib.Path('English/ImageLocalization/manifest.json').read_text('utf-8'))
-            assert set(artwork['versionIds']) == {'three-in-one-3-3-5-v1-051','three-in-one-3-3-5-v1-052','three-in-one-3-3-5-v1-053','three-in-one-3-3-5-v1-06','three-in-one-3-3-5-v1-061','three-in-one-3-3-5-v1-07','three-in-one-3-3-5-v1-071'}
+            assert set(artwork['versionIds']) == {'three-in-one-3-3-5-v1-051','three-in-one-3-3-5-v1-052','three-in-one-3-3-5-v1-053','three-in-one-3-3-5-v1-06','three-in-one-3-3-5-v1-061','three-in-one-3-3-5-v1-07','three-in-one-3-3-5-v1-071','three-in-one-3-3-5-v1-081'}
             assert len(artwork['images']) == 5
             for name, info in artwork['images'].items():
               data = pathlib.Path('English/ImageLocalization',name).read_bytes()
@@ -258,6 +259,21 @@ jobs:
               assert hashlib.sha256(data).hexdigest()==manifest[key]
               assert data==bundle.read('English/'+recipe['Id']+'/'+name), '1.071 must retain the verified 1.07 display pack'
             assert manifest['TranslatedTexts']==35014 and manifest['TotalTexts']==56097
+            update=next(x for x in recipes if x['Id']=='three-in-one-3-3-5-v1-081')
+            assert update['ArchiveHash']=='8f94c822f71a1e3010f3982145cc4bccb89c08ef498c85d09badf73c02c10e97'
+            assert update['SaveGeneration']==1081 and update['ArchiveBytes']==607957913 and len(update['Files'])==5230
+            assert set(update['UpgradeFrom'])==set(newest['UpgradeFrom'])|{newest['Id']}
+            folder='English/'+update['Id']+'/'
+            manifest=json.loads(bundle.read(folder+'manifest.json'))
+            assert manifest['Fingerprints']==update['Fingerprints']
+            for name,key in [('dictionary.json','DictionaryHash'),('catalog.json','CatalogHash')]:
+              assert hashlib.sha256(bundle.read(folder+name)).hexdigest()==manifest[key]
+            upgraded=json.loads(bundle.read(folder+'dictionary.json'))
+            expanded=read_catalog(bundle.read(folder+'catalog.json'))
+            assert len(upgraded)==manifest['TranslatedTexts']==35055
+            assert len(expanded)==manifest['TotalTexts']==56138
+            assert all(upgraded.get(key)==value for key,value in dictionary.items())
+            assert set(upgraded)-set(dictionary)==set(expanded)-set(catalog)
           print('VERIFIED',tag,'files',len(allowed),'bytes',archive.stat().st_size,'sha256',digest)
           PY
 
