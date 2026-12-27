@@ -60,6 +60,17 @@ public sealed class LocalInference:IDisposable {
  public void Dispose(){if(server!=null){try{if(!server.HasExited){server.Kill();server.WaitForExit(5000);}}catch(InvalidOperationException){}server.Dispose();server=null;}LocalTranslation.Write(LocalTranslation.Child(LocalTranslation.Home,"Status/backend.json"),new{state="Stopped"});}
 }
 public static class LocalTranslationWorker {
+ static bool UsableResult(LocalUnit unit,LocalResult row){return row!=null&&row.Source==unit.Source&&row.Category==unit.Category&&LocalLibrary.Valid(unit.Source,row.Target);}
+ // Authored and imported translations remain protected during model refresh.
+ public static string ResumeDecision(LocalUnit unit,LocalResult existing,LocalEdit edit,bool imported,bool requested,int generation,out bool forced){
+  bool usable=UsableResult(unit,existing);
+  forced=requested&&(!usable||existing.Generation<generation);
+  if(edit!=null&&(edit.Source!=unit.Source||edit.Category!=unit.Category))edit=null;
+  if(edit!=null&&(edit.Deferred||edit.LeaveOriginal))return "deferred";
+  if((edit!=null&&LocalLibrary.Valid(unit.Source,edit.Target))||imported)return requested?"retained":"done";
+  if(!forced&&usable)return "done";
+  return "pending";
+ }
  static bool Cancelled(LocalRun run){return LocalTranslation.Requested(run.Id)!="run"||LocalTranslation.Options(run).Revision!=run.OptionsRevision;}
  public static int Main(){Directory.CreateDirectory(LocalTranslation.Home);bool created;using(var mutex=new Mutex(true,"Local\\Celesphonia.LocalTranslation.Worker",out created)){if(!created)return 0;try{
   for(;;){var next=LocalTranslation.Runs(null).Where(x=>LocalTranslation.Requested(x.Id)=="run"&&Pending(x)).OrderBy(x=>x.Updated).FirstOrDefault();if(next==null)return 0;Execute(next);}
@@ -71,11 +82,11 @@ public static class LocalTranslationWorker {
    run.State="Indexing";run.Error="";LocalTranslation.Save(run);var units=LocalTextIndex.Build(run,()=>Cancelled(run));
    if(options.RetryGeneration>run.LastRetryGeneration){if((options.RetryKeys??new string[0]).Length==0)failures.Clear();else foreach(string key in options.RetryKeys)failures.Remove(key);run.LastRetryGeneration=options.RetryGeneration;}
    var comparison=LocalLibrary.Compare(run);var reuse=LocalLibrary.ModelRows(run,true);var reference=comparison.English;var regenerate=new HashSet<string>(options.RegenerateGeneration>run.LastRegenerateGeneration?options.RegenerateKeys??new string[0]:new string[0]);
-   var pending=new List<LocalUnit>();run.Done=run.Failed=run.Deferred=0;
+    var pending=new List<LocalUnit>();int retainedRefresh=0;run.Done=run.Failed=run.Deferred=0;
    using(var journal=new StreamWriter(new FileStream(LocalTranslation.RunFile(run.Id,"results.jsonl"),FileMode.Append,FileAccess.Write,FileShare.Read),new UTF8Encoding(false))){
-    foreach(var unit in units){LocalEdit edit;if(edits.TryGetValue(unit.Key,out edit)&&(edit.Deferred||edit.LeaveOriginal)){run.Deferred++;continue;}if(edit!=null&&edit.Target!=null){run.Done++;continue;}if(comparison.Imported.ContainsKey(unit.Source)){run.Done++;continue;}bool forced=regenerate.Contains(unit.Key)&&(!results.ContainsKey(unit.Key)||results[unit.Key].Generation<options.RegenerateGeneration);if(results.ContainsKey(unit.Key)&&!forced){run.Done++;continue;}LocalResult cached;
+    foreach(var unit in units){LocalEdit edit;edits.TryGetValue(unit.Key,out edit);LocalResult existing;results.TryGetValue(unit.Key,out existing);bool forced;string decision=ResumeDecision(unit,existing,edit,comparison.Imported.ContainsKey(unit.Source),regenerate.Contains(unit.Key),options.RegenerateGeneration,out forced);if(decision=="deferred"){run.Deferred++;continue;}if(decision=="retained"){retainedRefresh++;run.Done++;continue;}if(decision=="done"){run.Done++;continue;}LocalResult cached;
      if(regenerate.Count>0&&!regenerate.Contains(unit.Key))continue;
-     if(!forced&&reuse.TryGetValue(unit.Source,out cached)&&EnglishSupport.Compatible(unit.Source,cached.Target)){var row=new LocalResult{Key=unit.Key,Source=unit.Source,Category=unit.Category,Context=unit.Context,Target=cached.Target,PolicyHash=cached.PolicyHash,ReferenceHash=cached.ReferenceHash,ModelHash=run.ModelHash,GeneratedAt=cached.GeneratedAt,Generation=cached.Generation,Fields=EnglishSupport.PrepareLocalField(run.Root,unit.Source,cached.Target)};results[row.Key]=row;journal.WriteLine(LocalTranslation.Json.Serialize(row));run.Reused++;run.Done++;}
+     if(!forced&&reuse.TryGetValue(unit.Source,out cached)&&LocalLibrary.Valid(unit.Source,cached.Target)){var row=new LocalResult{Key=unit.Key,Source=unit.Source,Category=unit.Category,Context=unit.Context,Target=cached.Target,PolicyHash=cached.PolicyHash,ReferenceHash=cached.ReferenceHash,ModelHash=run.ModelHash,GeneratedAt=cached.GeneratedAt,Generation=cached.Generation,Fields=EnglishSupport.PrepareLocalField(run.Root,unit.Source,cached.Target)};results[row.Key]=row;journal.WriteLine(LocalTranslation.Json.Serialize(row));run.Reused++;run.Done++;}
      else if(failures.ContainsKey(unit.Key)){run.Failed++;}else pending.Add(unit);
     }journal.Flush();LocalTranslation.Save(run);LocalTranslation.Snapshot(run,results);
     if(pending.Count>0)using(var model=new LocalInference(run.Model,options,state=>{run.State=state;run.ActiveBackend=options.Backend+(string.IsNullOrEmpty(options.Device)?"":" · "+options.Device);LocalTranslation.Save(run);},()=>Cancelled(run))){
@@ -87,7 +98,7 @@ public static class LocalTranslationWorker {
      }
     }
    }
-   run.LastRegenerateGeneration=options.RegenerateGeneration;if(regenerate.Count>0){run.State="Paused";run.Error="Selected model refresh finished. Other pending work is kept; Resume pending continues it.";LocalTranslation.Control(run.Id,"pause");}else{run.State=run.Failed>0||run.Deferred>0?"Completed · deferred entries":"Completed";run.Error=run.Failed+" failed and "+run.Deferred+" deferred entries retained. Retry failures is optional; completed translations are kept.";}
+    run.LastRegenerateGeneration=options.RegenerateGeneration;if(regenerate.Count>0){run.State="Paused";run.Error="Selected model refresh finished. "+retainedRefresh+" authored/imported entries retained. Other pending work is kept; Resume pending continues it.";LocalTranslation.Control(run.Id,"pause");}else{run.State=run.Failed>0||run.Deferred>0?"Completed · deferred entries":"Completed";run.Error=run.Failed+" failed and "+run.Deferred+" deferred entries retained. Retry failures is optional; completed translations are kept.";}
   }catch(OperationCanceledException){run.State="Paused";run.Error="Completed translations kept. Resume continues pending covered entries.";}catch(Exception e){run.State="Needs attention";run.Error=e.Message;LocalTranslation.Control(run.Id,"pause");}
   finally{LocalTranslation.Write(LocalTranslation.RunFile(run.Id,"failures.json"),failures);run.Seconds=prior+clock.Elapsed.TotalSeconds;LocalTranslation.Snapshot(run,results);LocalTranslation.Save(run);LocalLibrary.Publish(run);}
  }}

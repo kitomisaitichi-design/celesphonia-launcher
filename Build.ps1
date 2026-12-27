@@ -27,6 +27,7 @@ $taskFiles += $taskNativeReferences
 $taskFiles += '/resource:' + (Join-Path $taskRoot 'LocalTranslationRuntime.js') + ',Celesphonia.LocalTranslationRuntime.js'
 $taskFiles += Join-Path $taskSource 'NotesReader.cs'
 $taskFiles += Join-Path $taskSource 'InstallationCheck.cs'
+$taskFiles += Join-Path $taskSource 'FileBatch.cs'
 & $Python (Join-Path $taskRoot 'BuildPortablePackage.py') --write-file-index
 if ($LASTEXITCODE -ne 0) { throw 'Launcher companion file index failed.' }
 $taskFiles += '/resource:' + (Join-Path $taskRoot 'Staging/launcher-files.json') + ',Celesphonia.LauncherFiles.json'

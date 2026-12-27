@@ -31,6 +31,7 @@ public class VersionPlan {
 }
 public class ReconstructionState {public int format {get;set;}public List<ReconstructionFile> files {get;set;}}
 public class ReconstructionFile {public string path {get;set;}public string hash {get;set;}public long size {get;set;}}
+public sealed class OriginalInstallRecord {public int format {get;set;}public string version {get;set;}}
 public static class UniversalSupport {
     static readonly string[] markers={"data/System.json","js/plugins.js","js/rpg_managers.js"};
     public const string PackName="Celesphonia-Any-Version.cgdelta.zip";
@@ -138,9 +139,91 @@ public static class UniversalSupport {
         }
         if(report.Count!=20)throw new IOException("Expected all twenty source-to-target routes.");
     }
+    // Full catalogs are embedded per version. Older marker-only versions have
+    // no catalog; check their actual entry and dependencies without claiming
+    // full-file verification.
+    static bool HasOriginalInventory(string id){
+        var assembly=typeof(UniversalSupport).Assembly;
+        return assembly.GetManifestResourceInfo("Celesphonia.NativeReferenceFiles."+id+".json")!=null ||
+            (id=="gorpg-1-23"&&assembly.GetManifestResourceInfo("Celesphonia.NativeReferenceFiles.json")!=null);
+    }
+    public static void VerifyOriginalInventory(string root,IEnumerable<MixedNativeFile> files,bool launchOnly){
+        if(files==null)throw new IOException("Missing original game inventory.");
+        string web=Store.WebRoot(root),entry=RecipeSupport.ReadLaunchEntry(root);
+        var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var recorded=new List<string>();
+        foreach(var file in files){
+            string relative=file==null?null:file.Path;
+            if(string.IsNullOrWhiteSpace(relative)||Path.IsPathRooted(relative)||relative.IndexOfAny(new[]{':','\0','\r','\n','"','<','>','|','?','*'})>=0 ||
+                relative.Replace('\\','/').Split('/').Any(part=>part.Length==0||part=="."||part==".."||part.EndsWith(".")||part.EndsWith(" ")) ||
+                file.Size<0||file.Hash==null||file.Hash.Length!=64||file.Hash.Any(c=>!Uri.IsHexDigit(c))||
+                !paths.Add(relative.Replace('\\','/')))
+                throw new IOException("Invalid or duplicate original game inventory path: "+relative);
+            string path=Store.Child(root,relative.Replace('/','\\'));
+            // Save data and launcher-managed auxiliary files can change.
+            if(relative.Replace('\\','/').Split('/').Any(part=>part.Equals("save",StringComparison.OrdinalIgnoreCase)) ||
+                Store.IsSave(path) || RecipeSupport.IsMutableAuxiliary(root,web,path))continue;
+            recorded.Add(path);
+            if(launchOnly&&!RecipeSupport.IsLaunchDependency(root,web,path))continue;
+            if(!File.Exists(path))throw new IOException("Original game file is missing: "+relative);
+            string original=EnglishSupport.OriginalFile(root,path);
+            if(!File.Exists(original)||new FileInfo(original).Length!=file.Size||
+                !Store.Hash(original).Equals(file.Hash,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Original game file changed or is incomplete: "+relative);
+        }
+        if(recorded.Count==0)throw new IOException("Original game inventory is empty.");
+        RecipeSupport.RequireRecordedEntry(entry,recorded.Where(path=>
+            Path.GetExtension(path).Equals(".html",StringComparison.OrdinalIgnoreCase)||
+            Path.GetExtension(path).Equals(".htm",StringComparison.OrdinalIgnoreCase)));
+    }
+    static void VerifyOriginalMarkers(string root,string id){
+        var build=ReadIndex().Versions.FirstOrDefault(x=>x.Id==id);
+        if(build==null||build.Fingerprints==null||build.Fingerprints.Count==0)
+            throw new IOException("No verified original game markers are available for "+id+".");
+        string web=Store.WebRoot(root),entry=RecipeSupport.ReadLaunchEntry(root);
+        foreach(var marker in build.Fingerprints){
+            string path=Store.Child(web,marker.Key.Replace('/','\\'));
+            if(!File.Exists(path)||!Store.Hash(EnglishSupport.OriginalFile(root,path)).Equals(marker.Value,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Original game marker changed or is missing: "+marker.Key);
+        }
+        foreach(string dependency in new[]{"data/System.json","js/plugins.js","js/rpg_managers.js","js/main.js"}){
+            string path=Store.Child(web,dependency.Replace('/','\\'));
+            if(!File.Exists(path)||new FileInfo(path).Length==0)throw new IOException("Original game launch dependency is missing: "+dependency);
+        }
+        if(!File.Exists(Path.Combine(web,"js","rpg_core.js"))&&!File.Exists(Path.Combine(web,"js","rmmz_core.js")))
+            throw new IOException("Original game engine script is missing.");
+        if(!File.Exists(Path.Combine(root,"Game.exe"))&&!File.Exists(Path.Combine(root,"nw.exe")))
+            throw new IOException("Original game executable is missing.");
+        string html=File.ReadAllText(entry,Encoding.UTF8);
+        foreach(System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(html,@"<script\b[^>]*\bsrc\s*=\s*['""]([^'""]+)['""]",System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
+            string src=match.Groups[1].Value.Split('?','#')[0];
+            Uri absolute;
+            if(Uri.TryCreate(src,UriKind.Absolute,out absolute)&&!absolute.IsFile)continue;
+            string candidate=Path.GetFullPath(Path.Combine(Path.GetDirectoryName(entry),Uri.UnescapeDataString(src).Replace('/','\\')));
+            string prefix=Path.GetFullPath(root).TrimEnd('\\','/')+Path.DirectorySeparatorChar;
+            if(!candidate.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||!File.Exists(candidate)||new FileInfo(candidate).Length==0)
+                throw new IOException("Original game entry script is missing or outside the game: "+src);
+        }
+    }
+    static void VerifyOriginal(string root,string id,bool launchOnly){
+        if(HasOriginalInventory(id))
+            VerifyOriginalInventory(root,MixedSourceRecovery.LoadEmbeddedReference(id).Files,launchOnly);
+        else VerifyOriginalMarkers(root,id);
+    }
     public static void VerifyInstalled(Profile profile){VerifyInstalled(profile,false);}
     public static void VerifyInstalled(Profile profile,bool launchOnly){
-        string record=Path.Combine(profile.Root,"launcher-reconstruction.json");if(!File.Exists(record))return;var state=Store.Json.Deserialize<ReconstructionState>(File.ReadAllText(record,Encoding.UTF8));if(state.format!=2||state.files==null)throw new IOException("Invalid reconstructed profile record.");
+        string record=Path.Combine(profile.Root,"launcher-reconstruction.json");
+        if(!File.Exists(record)){
+            string original=Path.Combine(profile.Root,"launcher-original.json");
+            // Existing registrations and independently layered builds retain
+            // their established verification paths.
+            if(!File.Exists(original)||File.Exists(Path.Combine(profile.Root,"launcher-build.json"))||File.Exists(Path.Combine(profile.Root,"launcher-base.json")))return;
+            var source=Store.Json.Deserialize<OriginalInstallRecord>(File.ReadAllText(original,Encoding.UTF8));
+            if(source==null||source.format!=1||string.IsNullOrWhiteSpace(source.version)||Identify(profile.Root)!=source.version)
+                throw new IOException("Original game version no longer matches its installation record.");
+            VerifyOriginal(profile.Root,source.version,launchOnly);return;
+        }
+        var state=Store.Json.Deserialize<ReconstructionState>(File.ReadAllText(record,Encoding.UTF8));if(state.format!=2||state.files==null)throw new IOException("Invalid reconstructed profile record.");
         string web=Store.WebRoot(profile.Root);
         if(launchOnly)RecipeSupport.RequireRecordedEntry(RecipeSupport.ReadLaunchEntry(profile.Root),state.files.Select(file=>Store.Child(profile.Root,file.path.Replace('/','\\'))));
         foreach(var file in state.files){string recorded=Store.Child(profile.Root,file.path.Replace('/','\\'));if(RecipeSupport.IsMutableAuxiliary(profile.Root,web,recorded)||(launchOnly&&!RecipeSupport.IsLaunchDependency(profile.Root,web,recorded)))continue;string path=EnglishSupport.OriginalFile(profile.Root,recorded);if(!File.Exists(path)||new FileInfo(path).Length!=file.size||Store.Hash(path)!=file.hash)throw new IOException("Reconstructed profile file changed or is missing: "+file.path);}
@@ -154,9 +237,20 @@ public static class UniversalSupport {
     }
     public static Profile InstallOriginal(string archive,string installRoot,string targetId){
         Directory.CreateDirectory(installRoot);string root=Store.Child(installRoot,"Original-"+Guid.NewGuid().ToString("N").Substring(0,8));
+        if(Directory.Exists(root)||File.Exists(root))throw new IOException("Refusing to overwrite an existing game directory.");
         if(archive.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))using(var zip=ZipFile.OpenRead(archive)){long need=zip.Entries.Sum(x=>x.Length)+256L*1024*1024;if(new DriveInfo(Path.GetPathRoot(installRoot)).AvailableFreeSpace<need)throw new IOException("Insufficient space to extract the full game archive.");}
-        Store.Extract(archive,root,false,true);string game=FindGameRoot(root),detected=Identify(game);
-        if(detected==null||targetId!=null&&detected!=targetId)throw new IOException("The extracted game does not match the selected reference version. It was not registered; existing games are unchanged.");
-        var p=Store.Detect(game,DetectedName(game));p.Note="Installed from original archive; own game files and saves";Directory.CreateDirectory(p.SavePath);return p;
+        try {
+            Store.Extract(archive,root,false,true);string game=FindGameRoot(root),detected=Identify(game);
+            if(detected==null||targetId!=null&&detected!=targetId)throw new IOException("The extracted game does not match the selected reference version. It was not registered; existing games are unchanged.");
+            VerifyOriginal(game,detected,false);
+            var p=Store.Detect(game,DetectedName(game));p.Note="Installed from original archive; own game files and saves";
+            Directory.CreateDirectory(p.SavePath);
+            File.WriteAllText(Path.Combine(game,"launcher-original.json"),Store.Json.Serialize(new OriginalInstallRecord{format=1,version=detected}),new UTF8Encoding(false));
+            return p;
+        } catch(Exception installError) {
+            if(Directory.Exists(root))try{ExtendedSafeCleanup.RemoveTreeSafely(root);}
+            catch(Exception cleanupError){throw new IOException("Installation failed and its incomplete folder could not be removed: "+root,new AggregateException(installError,cleanupError));}
+            throw;
+        }
     }
 }

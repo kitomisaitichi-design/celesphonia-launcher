@@ -1,8 +1,19 @@
-Latest supported Three-in-One game: Ver1.081. Launcher 1.0.50.
+Latest supported Three-in-One game: Ver1.081. Launcher 1.0.51.
 GoRPG 1.23 + the 1.081 creator bundle supports direct installation. Combine exact originals or upgrade directly from a supported Three-in-One 3.3.5 profile and carry saves forward.
 The Help tab includes the 1.08/1.081 creator notes and the latest launcher changes.
 
-CELESPHONIA MOD LIBRARY — LAUNCHER 1.0.50
+CELESPHONIA MOD LIBRARY — LAUNCHER 1.0.51
+
+Choose Game saves or Control session saves on the Saves tab. Control saves
+become available after the first control session. Copy uses the same save
+type on both versions. Backups and restores target the displayed folder.
+After an interrupted update, reopen the launcher. If a file is locked,
+close the other program and retry. Save transfers check for pending recovery
+before the next backup, transfer or launch.
+
+Fresh full-game archives are checked against the embedded file inventory
+when one is available. Older versions use their known markers and launch
+files. Local TL skips unreadable runs and rejects broken cached values.
 
 Help → Check installation runs offline. It verifies the launcher’s companion files and reads startup files for the selected game. Copy report includes the launcher EXE fingerprint, issue types and file labels. It leaves out personal paths and saves.
 If the library cannot open, run "Celesphonia Portable Switcher.exe" --diagnostics from the launcher folder. The check makes no repairs and does not replace an antivirus scan.

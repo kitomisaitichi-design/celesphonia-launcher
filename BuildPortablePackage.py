@@ -97,6 +97,7 @@ def main():
  extracted=json.loads((HOME/'Tests/extracted-release-check.json').read_text('utf8'))
  assert extracted['status']=='PASS' and extracted['archiveHash']==hashlib.sha256(staging.read_bytes()).hexdigest(),'Run extraction tests on this exact stage before publishing.'
  assert extracted['launcherHash']==ui['launcherHash'],'Stale extracted launcher verification.'
+ subprocess.run([sys.executable,str(HOME/'Tests/VerifyReleaseRecovery.py'),str(staging)],check=True)
  os.replace(staging,target)
  reviewed=json.loads((HOME/'English/reviewed-translations.json').read_text('utf8'))
  report={'status':'PASS','portableArchive':target.name,'bytes':target.stat().st_size,'files':len(files),'runtimeAllowlist':True,'developmentDocumentsIncluded':False,'privateProfilesAndSavesIncluded':False,'unusedTestProbesIncluded':False,'translationComplete':False,'ReviewedBatchEntries':len(reviewed),'historicalBroadCoverageReportsCurrent':evidenceCurrent,'currentEmbeddedPackVerification':'PASS','currentExtractedReleaseVerification':'PASS'}

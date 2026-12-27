@@ -1,5 +1,13 @@
 # Celesphonia Mod Library
 
+## 1.0.51 — Recovery and save management
+
+In Saves, choose Game saves or Control session saves before copying, backing up or restoring. The two sets stay separate.
+
+Interrupted updates and save transfers can recover on retry. Local TL skips unreadable runs and checks cached text before displaying it.
+
+Fresh installs check the original files against the available game records.
+
 ## 1.0.50 — Installation check
 
 Open Help → Check installation to verify launcher files and check the selected game’s startup files. Copy report leaves out personal paths and saves.

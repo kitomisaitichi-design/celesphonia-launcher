@@ -347,6 +347,12 @@ public static class PortableMain {
             bool preview=args.Length>0 && args[0]=="--render-preview";
             using(var instance=preview?null:LauncherInstance.Acquire()){
             if(!preview&&instance==null)return 0;
+            if(!preview)LauncherUpdate.RecoverPending(Store.Home);
+            Store.RecoverSettings();
+            if(Store.RecoveredSettings&&!preview){
+                LauncherLanguage.Initialize(Store.Home);
+                LauncherLanguage.Show("Restored the previous profile list. Your games and saves are unchanged.","Celesphonia Launcher");
+            }
             if(!File.Exists(Store.Config)) {
                 // Open the library immediately. Its cancellable background scan
                 // finds the current user's games; distributions contain no profiles.
@@ -355,6 +361,13 @@ public static class PortableMain {
             if(args.Length>0 && args[0]=="--render-preview") {using(var f=new PolishedLauncher(true)){f.Show();f.PreviewPage(args.Length>1?args[1]:"Play");Application.DoEvents();using(var bitmap=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bitmap,new Rectangle(Point.Empty,f.Size));bitmap.Save(System.IO.Path.Combine(Store.Home,"portable-preview"+(args.Length>1?"-"+args[1].ToLowerInvariant():"")+".png"));}}return 0;}
             using(var launcher=new PolishedLauncher()){if(args.Contains("--english"))launcher.Shown+=delegate{launcher.OpenEnglishPage();};Application.Run(launcher);}
             }return 0;
-        }catch(Exception e){File.WriteAllText(System.IO.Path.Combine(Store.Home,"delta-error.txt"),e.ToString(),Encoding.UTF8);if(args.Length==0)LauncherLanguage.Show(e.Message,"Portable delta switcher");return 1;}
+        }catch(Exception e){
+            string message=e.Message;
+            try{File.WriteAllText(System.IO.Path.Combine(Store.Home,"delta-error.txt"),e.ToString(),Encoding.UTF8);}
+            catch(Exception logError){message+="\r\n"+logError.Message;}
+            if(args.Length==0||args.Contains("--english")||args.Contains("--apply-launcher-update"))
+                LauncherLanguage.Show(message,"Celesphonia Launcher");
+            return 1;
+        }
     }
 }

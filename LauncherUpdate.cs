@@ -34,7 +34,7 @@ public class LauncherUpdateStage {
     public Dictionary<string,string> Files {get;set;}
 }
 public static class LauncherUpdate {
-    public const string CurrentVersion="1.0.50";
+    public const string CurrentVersion="1.0.51";
     public static string CurrentVersionMessage(string repository){
         return "You're running the newest launcher version available from "+repository+
             ".\r\nLatest supported game/mod release: "+UpgradeSupport.LatestName+". Game releases are independent of launcher updates.";
@@ -63,6 +63,15 @@ public static class LauncherUpdate {
         string temp=ConfigFile+".new";
         File.WriteAllText(temp,Store.Json.Serialize(config),new UTF8Encoding(false));
         if(File.Exists(ConfigFile))File.Replace(temp,ConfigFile,null);else File.Move(temp,ConfigFile);
+    }
+    public static bool RecordNotification(LauncherUpdateInfo info) {
+        if(info==null)return false;
+        var current=Load();
+        if(!current.AutoCheck||!String.Equals(current.Repository,info.Repository,StringComparison.OrdinalIgnoreCase)
+            ||current.LastNotifiedTag==info.Tag)return false;
+        current.LastNotifiedTag=info.Tag;
+        Save(current);
+        return true;
     }
     static bool ValidRepository(string value){
         return RepositoryPattern.IsMatch(value)&&value.Split('/')[1]!="."&&value.Split('/')[1]!="..";
@@ -135,7 +144,7 @@ public static class LauncherUpdate {
         using(var file=File.OpenRead(filename))using(var sha=SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant();
     }
-    static string SafeRelative(string name){
+    internal static string SafeRelative(string name){
         if(string.IsNullOrEmpty(name)||name.Contains("\\")||name.StartsWith("/")||name.Contains(":")||name.Contains("//"))
             throw new IOException("Unsafe launcher update ZIP entry: "+name);
         var bits=name.Split('/');
@@ -182,8 +191,11 @@ public static class LauncherUpdate {
                 }
             }
         }
-        foreach(string required in new[]{"Celesphonia Portable Switcher.exe","mod-recipes.json","version-fingerprints.json","README.txt"})
+        foreach(string required in new[]{"Celesphonia Portable Switcher.exe","EnglishRuntime.js","mod-recipes.json","version-fingerprints.json","README.txt"})
             if(!files.ContainsKey(required))throw new IOException("Launcher release missing: "+required);
+        foreach(string group in files.Keys.Where(n=>n.StartsWith("English/")).Select(n=>n.Split('/')[1]).Distinct())
+            foreach(string leaf in new[]{"catalog.json","dictionary.json","manifest.json"})
+                if(!files.ContainsKey("English/"+group+"/"+leaf))throw new IOException("Incomplete translation pack: "+group+" / "+leaf);
         return files;
     }
     static string Checksum(string contents){
@@ -218,6 +230,8 @@ public static class LauncherUpdate {
             string executable=Path.Combine(output,"Celesphonia Portable Switcher.exe");
             using(var stream=File.OpenRead(executable))
                 if(stream.ReadByte()!=0x4d||stream.ReadByte()!=0x5a)throw new IOException("Downloaded launcher is not a Windows executable.");
+            if(FileVersionInfo.GetVersionInfo(executable).ProductVersion!=info.Version)
+                throw new IOException("The downloaded launcher version does not match the selected release.");
             var marker=new LauncherUpdateStage{Tag=info.Tag,Repository=info.Repository,ArchiveHash=checksum,Files=fileHashes};
             string manifest=Path.Combine(dir,"manifest.json");
             File.WriteAllText(manifest,Store.Json.Serialize(marker),new UTF8Encoding(false));
@@ -257,6 +271,15 @@ public static class LauncherUpdate {
             throw new IOException("Staged launcher update file modified: "+item.Key);
         return marker;
     }
+    static string UpdateRoot(string home){return Path.Combine(home,"Staging","LauncherUpdates");}
+    static string UpdateJournal(string home){return Path.Combine(UpdateRoot(home),"pending.json");}
+    internal static void RecoverPending(string home) {
+        if(!File.Exists(UpdateJournal(home)))return;
+        using(var lease=UpdateLock(home))FileBatch.Recover(home,UpdateJournal(home),UpdateRoot(home),false);
+    }
+    static FileStream UpdateLock(string home) {
+        return new FileStream(Path.Combine(UpdateRoot(home),"apply.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+    }
     static void ApplyInternal(string home,string manifest,int parent,bool restart){
         string directory;var marker=ReadVerifiedStage(home,manifest,out directory);
         string payload=Path.Combine(directory,"payload");
@@ -265,44 +288,23 @@ public static class LauncherUpdate {
                 if(!process.WaitForExit(60000))throw new IOException("Original launcher did not exit; update not applied.");
         }catch(ArgumentException){/* Parent already exited. */}
         string rollback=Child(directory,"rollback"),log=Path.Combine(directory,"update-result.txt");
-        Directory.CreateDirectory(rollback);
-        var modified=new List<string>();var newFiles=new List<string>();int unchanged=0;
-        try{
-            foreach(var item in marker.Files.OrderBy(x=>x.Key=="Celesphonia Portable Switcher.exe"?1:0)){
-                string source=Child(payload,item.Key),target=Child(home,item.Key),saved=Child(rollback,item.Key);
-                // Translation catalogs are large and normally unchanged. Do
-                // not back up or replace an already-identical installed file.
-                if(File.Exists(target)&&Hash(target)==item.Value){unchanged++;continue;}
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                bool existed=File.Exists(target);
-                if(existed){
-                    Directory.CreateDirectory(Path.GetDirectoryName(saved));File.Copy(target,saved);
-                }
-                string temp=target+".launcher-upgrade-new";
-                File.Copy(source,temp,true);
-                if(existed){File.Replace(temp,target,null);modified.Add(item.Key);}
-                else{File.Move(temp,target);newFiles.Add(item.Key);}
-                if(Hash(target)!=item.Value)throw new IOException("Installed asset digest mismatched: "+item.Key);
+        string root=UpdateRoot(home),journal=UpdateJournal(home);
+        using(var lease=UpdateLock(home)) {
+            FileBatch.Recover(home,journal,root,false);
+            if(!String.Equals(Path.GetDirectoryName(directory),Path.GetFullPath(root),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Invalid launcher stage path.");
+            var ordered=marker.Files.OrderBy(x=>x.Key=="Celesphonia Portable Switcher.exe"?1:0);
+            try {
+                var batch=FileBatch.Prepare(home,journal,root,Path.GetFileName(directory)+"/rollback",ordered,false);
+                batch.Commit(home,journal,payload);
+                File.WriteAllText(log,"INSTALLED "+marker.Tag+"; changed="+batch.Changes.Count+"; unchanged="+(marker.Files.Count-batch.Changes.Count)+"; rollback retained in "+rollback,Encoding.UTF8);
+            }catch(Exception problem) {
+                Exception recovery=null;
+                try{FileBatch.Recover(home,journal,root,false,true);}catch(Exception e){recovery=e;}
+                File.WriteAllText(log,"FAILED "+problem+"; rollback errors="+(recovery==null?"0":"1")+"; rollback retained in "+rollback+"\r\n"+recovery,Encoding.UTF8);
+                if(recovery!=null)throw new IOException(problem.Message+"\r\n"+recovery.Message,problem);
+                throw;
             }
-            File.WriteAllText(log,"INSTALLED "+marker.Tag+"; changed="+(modified.Count+newFiles.Count)+"; unchanged="+unchanged+"; rollback retained in "+rollback,Encoding.UTF8);
-        }catch(Exception problem){
-            var rollbackErrors=new List<string>();
-            foreach(string name in modified.AsEnumerable().Reverse())try{
-                string to=Child(home,name),previous=Child(rollback,name),temp=to+".launcher-rollback";
-                if(!File.Exists(previous))throw new IOException("Rollback original is missing.");
-                File.Copy(previous,temp,true);if(File.Exists(to))File.Replace(temp,to,null);else File.Move(temp,to);
-                if(Hash(to)!=Hash(previous))throw new IOException("Restored asset digest mismatched.");
-            }catch(Exception restoreProblem){rollbackErrors.Add(name+": "+restoreProblem.Message);}
-            foreach(string name in newFiles)try{
-                string target=Child(home,name);
-                if(File.Exists(target)){
-                    if(Hash(target)!=marker.Files[name])throw new IOException("New file changed externally; preserving it.");
-                    File.Delete(target);
-                }
-            }catch(Exception restoreProblem){rollbackErrors.Add(name+": "+restoreProblem.Message);}
-            File.WriteAllText(log,"FAILED "+problem+"; rollback errors="+rollbackErrors.Count+"; rollback retained in "+rollback+"\r\n"+string.Join("\r\n",rollbackErrors),Encoding.UTF8);
-            if(rollbackErrors.Count>0)throw new IOException(problem.Message+"\r\nRollback errors:\r\n"+string.Join("\r\n",rollbackErrors),problem);
-            throw;
         }
         if(restart)Process.Start(new ProcessStartInfo(Path.Combine(home,"Celesphonia Portable Switcher.exe")){WorkingDirectory=home,UseShellExecute=true});
     }
@@ -356,11 +358,14 @@ public static class LauncherUpdate {
             throw new IOException("Fresh download does not automatically check the official release feed.");
         var disabled=new LauncherUpdateConfig{Repository="",AutoCheck=false,LastNotifiedTag="user-disabled"};
         Save(disabled);
+        var delayed=new LauncherUpdateInfo{Repository=fresh.Repository,Tag="launcher-v9.1.0"};
+        if(RecordNotification(delayed))throw new IOException("Delayed notification ignored opt-out.");
         var readDisabled=Load();
         if(readDisabled.Repository!=""||readDisabled.AutoCheck||readDisabled.LastNotifiedTag!="user-disabled")
             throw new IOException("Explicit opt-out preferences were not preserved.");
         var custom=new LauncherUpdateConfig{Repository="custom-owner/custom-launcher",AutoCheck=true,LastNotifiedTag="launcher-v9.0.0"};
         Save(custom);
+        if(RecordNotification(delayed))throw new IOException("Delayed notification overwrote a new source.");
         var again=Load();
         if(again.Repository!=custom.Repository||!again.AutoCheck||again.LastNotifiedTag!=custom.LastNotifiedTag)
             throw new IOException("User custom repository was overwritten by the official default.");
@@ -371,9 +376,12 @@ public static class LauncherUpdate {
     }
     public static void Test(string archive,string output){
         var positive=VerifyZip(archive,false,null);
+        var current=new Version(CurrentVersion);
+        string next=current.Major+"."+current.Minor+"."+(current.Build+1);
+        string series=(current.Major+1)+".0.";
         if(!positive.ContainsKey("Celesphonia Portable Switcher.exe")||
            positive.ContainsKey("GAME MOD CHANGELOG.md")||IsNewer(CurrentVersion)||
-           !IsNewer("1.0.7")||IsNewer("1.0.5")||!TagPattern.IsMatch("launcher-v1.0.7")||
+           !IsNewer(next)||IsNewer("1.0.0")||!TagPattern.IsMatch("launcher-v"+next)||
            TagPattern.IsMatch("v1.04")||RepositoryPattern.IsMatch("../escape")||
            !Checksum(new string('a',64)+"  "+Asset).Equals(new string('a',64)))throw new IOException("Launcher update validation invariants failed.");
         bool traversal=false,privateFile=false;
@@ -390,22 +398,24 @@ public static class LauncherUpdate {
                 }}
             };
         };
-        var latest=SelectLatest(new object[]{release("launcher-v1.0.4"),
-            release("v1.04"),release("launcher-v1.2.0"),release("launcher-v1.0.9")},
-            "example/launcher");
-        if(latest==null||latest.Version!="1.2.0"||latest.Tag!="launcher-v1.2.0")
+        string higher="launcher-v"+series+"10",lower="launcher-v"+series+"9";
+        var latest=SelectLatest(new object[]{release(lower),release("v1.04"),release(higher),release("launcher-v"+next)},"example/launcher");
+        if(latest==null||latest.Version!=series+"10"||latest.Tag!=higher)
             throw new IOException("GitHub release version ordering ignored semantic version.");
-        var skipped=release("launcher-v9.0.0");skipped["prerelease"]=true;
-        if(SelectLatest(new object[]{skipped,release("launcher-v1.0.0")},"example/launcher")!=null)
+        var skipped=release(higher);skipped["prerelease"]=true;
+        if(SelectLatest(new object[]{skipped,release("launcher-v"+CurrentVersion)},"example/launcher")!=null)
             throw new IOException("Prerelease or installed version was treated as an update.");
-        var missing=release("launcher-v1.3.0");missing["assets"]=new object[0];
-        bool missingRejected=false;try{SelectLatest(new object[]{missing,release("launcher-v1.2.0")},"example/launcher");}
+        var missing=release(higher);missing["assets"]=new object[0];
+        bool missingRejected=false;try{SelectLatest(new object[]{missing,release(lower)},"example/launcher");}
             catch(IOException){missingRejected=true;}
         if(!missingRejected)throw new IOException("Incomplete newest launcher version was silently skipped.");
         string text=ChangelogText();
         foreach(string version in new[]{"v1.01","v1.02","v1.03","v1.04"})
             if(!text.Contains(version))throw new IOException("Embedded creator changelog missing "+version);
-        if(positive.Count!=29)throw new IOException("Updater compatibility requires the original 29 release entries.");
+        var expected=InstallationCheck.ReadIndex();
+        expected.Add("Celesphonia Portable Switcher.exe",Hash(typeof(LauncherUpdate).Assembly.Location));
+        if(positive.Count!=expected.Count||expected.Any(x=>!positive.ContainsKey(x.Key)||positive[x.Key]!=x.Value))
+            throw new IOException("Archive does not match this build's launcher and complete companion inventory.");
         File.WriteAllText(output,Store.Json.Serialize(new{status="PASS",version=CurrentVersion,zipFiles=positive.Count,
             gameAndSaveFilesExcluded=true,pathTraversalRejected=true,forwardVersionsOnly=true,
             githubChecksumRequired=true,gameModVersionIndependent=true,

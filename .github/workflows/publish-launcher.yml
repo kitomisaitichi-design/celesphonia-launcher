@@ -27,6 +27,7 @@ jobs:
       - name: Verify ZIP, checksum and launcher version
         shell: bash
         run: |
+          node Tests/LocalResumeRegression.js
           python3 - <<'PY'
           import hashlib, json, os, pathlib, re, struct, zipfile, zlib
           import base64,gzip
@@ -48,6 +49,11 @@ jobs:
           checksum = root/'Celesphonia-Delta-Launcher-CH1.zip.sha256.txt'
           assert archive.is_file() and checksum.is_file()
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          receipt = json.loads((root/'release-check.json').read_text('utf-8'))
+          assert receipt['status']=='PASS' and receipt['sha256']==digest and receipt['version']==version, 'Missing or stale Windows recovery checks'
+          required = {'launcher-ui-review','launcher-first-run-review','test-launcher-update','test-launcher-defaults','test-launcher-apply','menu-test',
+                      'local-resume','placeholder-guards','FreshOriginalProof','ModelSafetyProof','RunListFixture','NotesReaderSmoke','RecoveryFixture'}
+          assert required.issubset(receipt['checks']), 'Windows release checks incomplete'
           assert checksum.read_text('utf-8').strip() == digest+'  '+archive.name, 'Checksum mismatch'
           allowed = {'Celesphonia Portable Switcher.exe','EnglishRuntime.js','README.txt','mod-recipes.json','version-fingerprints.json'}
           source_versions = json.loads(pathlib.Path('version-fingerprints.json').read_text('utf-8'))['Versions']
@@ -59,11 +65,17 @@ jobs:
             assert all(e.file_size <= 45*1024*1024 for e in bundle.infolist()), 'Existing updater entry limit exceeded'
             assert sum(e.file_size for e in bundle.infolist()) <= 180*1024*1024, 'Existing updater expanded limit exceeded'
             assert set(bundle.namelist()) == allowed, 'Unknown or missing ZIP entries'
+            assert len(bundle.namelist()) == len(allowed) <= 60, 'Duplicate entries or legacy updater file limit exceeded'
             # Existing updaters allow these five root files and versioned packs.
             # The five English
             # pictures are embedded inside the EXE, never separate ZIP files.
             assert len(allowed) == 5 + 3*len(versions)
             executable = bundle.read('Celesphonia Portable Switcher.exe')
+            assert hashlib.sha256(executable).hexdigest() == receipt['launcherHash'], 'Different executable from Windows checks'
+            index = {n:hashlib.sha256(bundle.read(n)).hexdigest() for n in allowed if n != 'Celesphonia Portable Switcher.exe'}
+            assert json.dumps(index,sort_keys=True,separators=(',',':')).encode() in executable, 'Embedded companion index differs from ZIP'
+            local = pathlib.Path('LocalTranslationRuntime.js').read_bytes().replace(b'\r\n', b'\n')
+            assert local in executable or local.replace(b'\n', b'\r\n') in executable, 'Stale Local TL runtime'
             rescue = pathlib.Path('StreamRepeatChoiceRescue.js').read_bytes()
             assert rescue in executable, 'Missing verified repeat-stream choice rescue in EXE'
             assert b'StreamRepeatChoiceRescue.js' in executable, 'Embedded rescue resource absent'
@@ -136,6 +148,9 @@ jobs:
             assert all(('v1.0'+str(n)) in changelog for n in range(1,5)), 'Game changelog missing historical releases'
             assert 'v1.051' in changelog and 'v1.052' in changelog, 'Missing recent creator changelogs'
             recipes = json.loads(bundle.read('mod-recipes.json'))['Recipes']
+            newest = max((r for r in recipes if r['Id'].startswith('three-in-one-')),key=lambda r:r.get('SaveGeneration') or 0)
+            for ident in [newest['Id']] + [r['Id'] for r in recipes if r['Id'].startswith('maple-')]:
+              assert receipt['extractedCases'].get(ident,0)>=6, 'Missing extraction tests for '+ident
             new_recipe = next(x for x in recipes if x['Id']=='three-in-one-3-3-5-v1-051')
             assert new_recipe['UpgradeFrom']==['three-in-one-3-3-5-v1-04'], 'Wrong v1.051 forward upgrade'
             assert new_recipe['SaveGeneration']==1051 and len(new_recipe['Files'])==5163, 'Unverified v1.051 creator archive'

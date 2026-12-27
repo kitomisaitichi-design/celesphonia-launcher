@@ -61,6 +61,10 @@ class UpdaterBehaviorFixture {
                 Require(failed,"Locked target did not fail explicitly");
                 Require(originals.All(x=>Hash(Path.Combine(home,x.Key))==x.Value),"Failed update did not restore original hashes");
                 Require(File.ReadAllText(Path.Combine(stage,"update-result.txt")).Contains("rollback errors=0"),"Rollback outcome is not reported");checks.Add("locked-target failure restores originals and reports outcome");
+                run();
+                Require(files.All(x=>Hash(Path.Combine(home,x.Key))==x.Value),"Same-stage retry did not install the complete release.");
+                Require(changed.All(n=>Hash(Path.Combine(rollback,n))==originals[n]),"Retry damaged backup files.");
+                checks.Add("retry after unlocking reuses verified backups");
             }else Require(rewritten.Length>changed.Length&&backedUp.Length==files.Count,"Baseline does not reproduce redundant full replacement");
             File.WriteAllText(args[3],json.Serialize(new{status="PASS",fixedExpected,expectedChanged=changed.Length,actuallyRewritten=rewritten.Length,rollbackCopies=backedUp.Length,unchangedFiles=files.Count-changed.Length,checks,bitdefenderTested=false}));
             return 0;

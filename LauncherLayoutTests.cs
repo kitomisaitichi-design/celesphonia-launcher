@@ -113,7 +113,7 @@ public static class LauncherLayoutTests {
             volumeCount=volumes.Count;
             if(volumes.Any(p=>FileDiscovery.IsNativeProbe(p.Root))||volumes.Select(ProfileLibrary.Identity).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=volumes.Count)throw new InvalidOperationException("Duplicate/private profiles remain in Volumes.");
             var scroller=Descendants(form).OfType<ContentScroller>().Single();
-            foreach(string page in new[]{"Play","Files","English","Install","Saves","Help"}){
+            foreach(string page in new[]{"Play","Files","English","Local TL","Install","Saves","Help"}){
                 var tab=Descendants(form).OfType<Button>().First(b=>b.Parent==form&&b.Text==page);tab.PerformClick();Application.DoEvents();
                 int buttons=Check(form);
                 if(page=="Play"){
@@ -160,7 +160,7 @@ public static class LauncherLayoutTests {
             if(!form.ClientRectangle.Contains(bounds))throw new InvalidOperationException("Bottom controls cannot be reached by scrolling.");
             var header=Descendants(form).OfType<Button>().First(b=>b.Parent==form&&b.Text=="Help");
             if(header.Top<0||header.Bottom>scroller.Top)throw new InvalidOperationException("Content scrolling moved the navigation.");
-            foreach(string page in new[]{"Play","Files","English","Install","Saves","Help"}){
+            foreach(string page in new[]{"Play","Files","English","Local TL","Install","Saves","Help"}){
                 Descendants(form).OfType<Button>().First(b=>b.Parent==form&&b.Text==page).PerformClick();Application.DoEvents();
                 if(form.HorizontalScroll.Visible)throw new InvalidOperationException("A compact page introduced horizontal scrolling.");
                 if(scroller.Position!=0||scroller.Canvas.Top!=0)throw new InvalidOperationException("Switching pages retained an unrelated scroll offset.");
@@ -369,12 +369,12 @@ public static class LauncherLayoutTests {
             form.Location=new Point(30,30);form.Show();Application.DoEvents();
             var scroller=Descendants(form).OfType<ContentScroller>().Single();
             var sidebar=Descendants(form).OfType<ListBox>().FirstOrDefault();
-            string[] pages={"Play","Files","English","Install","Saves","Help"};
+            string[] pages={"Play","Files","English","Local TL","Install","Saves","Help"};
             string[] themes={"Midnight","Violet","Ocean","Daylight"};
             foreach(var size in new[]{new Size(1024,768),new Size(1200,800)}){
                 form.ClientSize=size;form.AutoScrollPosition=Point.Empty;Application.DoEvents();
                 var headers=form.Controls.OfType<Button>().Where(b=>pages.Contains(b.Text)).ToArray();
-                if(headers.Length!=6)RedesignNote(issues,"NAV","Expected 6 native nav controls, got "+headers.Length);
+                if(headers.Length!=pages.Length)RedesignNote(issues,"NAV","Expected "+pages.Length+" native nav controls, got "+headers.Length);
                 var folders=form.Controls.OfType<Button>().FirstOrDefault(b=>b.Text.StartsWith("Folders"));
                 var brand=form.Controls.OfType<Label>().FirstOrDefault(b=>b.Text=="Celesphonia");
                 if(folders!=null&&brand!=null&&folders.Bounds.IntersectsWith(brand.Bounds))

@@ -56,15 +56,38 @@ public static class LocalTranslation {
  public static string RunFolder(string id){if(id==null||!System.Text.RegularExpressions.Regex.IsMatch(id,"^[a-f0-9]{32}$"))throw new IOException("Invalid local translation run.");return Child(Home,"Runs/"+id);}
  public static string RunFile(string id,string file){return Child(RunFolder(id),file);}
  public static LocalRun Run(string id){return Read<LocalRun>(RunFile(id,"run.json"));}
- public static List<LocalRun> Runs(string root){string folder=Path.Combine(Home,"Runs");if(!Directory.Exists(folder))return new List<LocalRun>();return Directory.GetDirectories(folder).Select(x=>Read<LocalRun>(Path.Combine(x,"run.json"))).Where(x=>x.Id!=null&&(root==null||x.GameKey==GameKey(root))).OrderByDescending(x=>x.Updated).ToList();}
+ public static List<LocalRun> Runs(string root){int ignored;return Runs(root,out ignored);}
+ public static List<LocalRun> Runs(string root,out int unavailable){
+  unavailable=0;var rows=new List<LocalRun>();string folder=Path.Combine(Home,"Runs");
+  if(!Directory.Exists(folder))return rows;
+  string game=root==null?null:GameKey(root);
+  foreach(string dir in Directory.GetDirectories(folder)){
+   string id=Path.GetFileName(dir);
+   if(!System.Text.RegularExpressions.Regex.IsMatch(id,"^[a-f0-9]{32}$"))continue;
+   try{
+    LocalRun run;
+    // A status refresh should never block other runs on a locked metadata file.
+    using(var stream=new FileStream(Path.Combine(dir,"run.json"),FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+    using(var reader=new StreamReader(stream,Encoding.UTF8))run=Json.Deserialize<LocalRun>(reader.ReadToEnd());
+    if(run==null||run.Id!=id||String.IsNullOrEmpty(run.Root)||run.GameKey!=GameKey(run.Root)||
+       run.Language==null||!LocalLanguages.All.ContainsKey(run.Language)||run.Scope==null||
+       String.IsNullOrEmpty(run.State)||run.Done<0||run.Failed<0||run.Total<0){unavailable++;continue;}
+    if(game==null||run.GameKey==game)rows.Add(run);
+   }catch(Exception e){
+    if(!(e is IOException||e is UnauthorizedAccessException||e is ArgumentException||e is InvalidOperationException||e is FormatException||e is OverflowException))throw;
+    unavailable++;
+   }
+  }
+  return rows.OrderByDescending(x=>x.Updated).ToList();
+ }
  public static void Save(LocalRun run){run.Updated=DateTimeOffset.Now.ToString("o");Write(RunFile(run.Id,"run.json"),run);}
  public static void Migrate(LocalRun run){
   string file=RunFile(run.Id,"migration.json");if(!File.Exists(RunFile(run.Id,"technical-colors.json"))){var recovery=new Dictionary<string,string>();foreach(var row in Results(run.Id).Values)if(System.Text.RegularExpressions.Regex.IsMatch(row.Source,@"^(?:black|white|red|green|blue|yellow|cyan|magenta|gray|grey|transparent|#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$"))recovery[row.Target]=row.Source;Write(RunFile(run.Id,"technical-colors.json"),recovery);}if(Read<Dictionary<string,object>>(file).ContainsKey("coveredOnly"))return;
   var covered=EnglishSupport.CoveredLocalSources(run.Root);var fields=new Dictionary<string,EnglishDisplay>();int inactive=0;var results=Results(run.Id);
-  foreach(var row in results.Values){if(covered.ContainsKey(row.Source))fields[row.Key]=EnglishSupport.PrepareLocalField(run.Root,row.Source,row.Target);else inactive++;}
+  foreach(var row in results.Values){if(covered.ContainsKey(row.Source)&&LocalLibrary.Valid(row.Source,row.Target))fields[row.Key]=EnglishSupport.PrepareLocalField(run.Root,row.Source,row.Target);else inactive++;}
   var oldIndex=Read<List<LocalUnit>>(RunFile(run.Id,"index.json"));var oldFailures=Read<Dictionary<string,string>>(RunFile(run.Id,"failures.json"));var failures=new Dictionary<string,string>(oldFailures);
   foreach(var row in oldIndex){string error,kind;if(oldFailures.TryGetValue(row.Key,out error)&&covered.TryGetValue(row.Source,out kind)){string key=TextHash(kind+"\u001fEnglishCoverage\u001f"+row.Source);failures[key]=error;}}
-  Write(RunFile(run.Id,"failures.json"),failures);var options=Options(run);var completed=new HashSet<string>(results.Values.Where(x=>covered.ContainsKey(x.Source)).Select(x=>x.Source));var active=covered.Where(x=>options.Scope.Contains(x.Value)).ToList();run.Total=active.Count;run.Excluded=covered.Count-active.Count;run.Done=active.Count(x=>completed.Contains(x.Key));run.Failed=active.Count(x=>!completed.Contains(x.Key)&&failures.ContainsKey(TextHash(x.Value+"\u001fEnglishCoverage\u001f"+x.Key)));run.State="Paused";run.Error="Upgraded to existing English coverage only. Successful work retained; resume pending entries when ready.";Save(run);
+  Write(RunFile(run.Id,"failures.json"),failures);var options=Options(run);var completed=new HashSet<string>(results.Values.Where(x=>fields.ContainsKey(x.Key)).Select(x=>x.Source));var active=covered.Where(x=>options.Scope.Contains(x.Value)).ToList();run.Total=active.Count;run.Excluded=covered.Count-active.Count;run.Done=active.Count(x=>completed.Contains(x.Key));run.Failed=active.Count(x=>!completed.Contains(x.Key)&&failures.ContainsKey(TextHash(x.Value+"\u001fEnglishCoverage\u001f"+x.Key)));run.State="Paused";run.Error="Upgraded to existing English coverage only. Successful work retained; resume pending entries when ready.";Save(run);
   Write(RunFile(run.Id,"legacy-fields.json"),fields);if(!File.Exists(RunFile(run.Id,"options.json")))Write(RunFile(run.Id,"options.json"),Options(run));
   Write(file,new{coveredOnly=true,retainedGeneratedEntries=fields.Count,inactiveLegacyEntries=inactive,originalJournalPreserved=true});
  }
@@ -160,14 +183,14 @@ public static class LocalTranslation {
   if(profile==null||!File.Exists(Path.Combine(profile.Root,"package.json")))throw new IOException("Choose an installed RPG Maker game.");Model(model);if(!LocalLanguages.All.ContainsKey(language))throw new IOException("Choose a supported target language.");if(scope==null||scope.Length==0||scope.Any(x=>!Categories.Contains(x)))throw new IOException("Select at least one text category.");
   var run=new LocalRun{Id=Guid.NewGuid().ToString("N"),Root=Path.GetFullPath(profile.Root),GameKey=GameKey(profile.Root),Model=model,ModelHash=Model(model).Hash,Language=language,Scope=scope,Name=string.IsNullOrWhiteSpace(name)?LocalLanguages.All[language]+" · "+profile.Name:name.Trim(),Owner=Store.Home,State="Ready"};Save(run);LocalLibrary.Carryover(run);return run;
  }
- public static Dictionary<string,LocalResult> Results(string id){var result=new Dictionary<string,LocalResult>();string file=RunFile(id,"results.jsonl");if(!File.Exists(file))return result;using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var reader=new StreamReader(stream,Encoding.UTF8)){string line;while((line=reader.ReadLine())!=null){if(line.Length==0)continue;try{var row=Json.Deserialize<LocalResult>(line);if(row!=null&&row.Key!=null&&row.Target!=null)result[row.Key]=row;}catch(ArgumentException){if(!reader.EndOfStream)throw;}}}return result;}
+ public static Dictionary<string,LocalResult> Results(string id){var result=new Dictionary<string,LocalResult>();string file=RunFile(id,"results.jsonl");if(!File.Exists(file))return result;using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var reader=new StreamReader(stream,Encoding.UTF8)){string line;while((line=reader.ReadLine())!=null){if(line.Length==0)continue;try{var row=Json.Deserialize<LocalResult>(line);if(row!=null&&row.Key!=null&&row.Source!=null&&row.Target!=null)result[row.Key]=row;}catch(ArgumentException){if(!reader.EndOfStream)throw;}}}return result;}
  public static void RepairJournal(string id){
   string file=RunFile(id,"results.jsonl");if(!File.Exists(file))return;
   using(var stream=new FileStream(file,FileMode.Open,FileAccess.ReadWrite,FileShare.Read|FileShare.Delete)){
    if(stream.Length==0)return;stream.Position=stream.Length-1;if(stream.ReadByte()==10)return;
    long start=Math.Max(0,stream.Length-512*1024);stream.Position=start;byte[] tail=new byte[(int)(stream.Length-start)];int length=stream.Read(tail,0,tail.Length),at=length-1;while(at>=0&&tail[at]!=10)at--;
    if(at<0&&start>0)throw new IOException("An interrupted cache record is unexpectedly large. Its file was preserved.");int offset=at+1;byte[] remaining=tail.Skip(offset).ToArray();bool complete=false;
-   try{var row=Json.Deserialize<LocalResult>(Encoding.UTF8.GetString(remaining));complete=row!=null&&row.Key!=null&&row.Target!=null&&row.Source!=null&&EnglishSupport.Compatible(row.Source,row.Target);}catch(ArgumentException){}
+   try{var row=Json.Deserialize<LocalResult>(Encoding.UTF8.GetString(remaining));complete=row!=null&&row.Key!=null&&row.Target!=null&&row.Source!=null&&LocalLibrary.Valid(row.Source,row.Target);}catch(ArgumentException){}
    if(complete){stream.Position=stream.Length;stream.WriteByte(10);}else{Atomic(RunFile(id,"interrupted-tail.txt"),remaining);stream.SetLength(start+offset);}
   }
  }

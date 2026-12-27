@@ -315,7 +315,7 @@ public static class EnglishSupport {
     public static EnglishDisplay PrepareLocalField(string root,string source,string target){return PrepareLocalData(root,new Dictionary<string,string>{{source,target}});}
     public static EnglishDisplay PrepareLocalData(string root,Dictionary<string,string> data){
         Dictionary<string,object> catalog;lock(localCatalogs){if(!localCatalogs.TryGetValue(root,out catalog)){string id=UniversalSupport.Identify(root);var ids=EnglishRelease.VersionIds();if(id!=null&&ids.Contains(id))ids=new List<string>{id};catalog=new Dictionary<string,object>();foreach(string version in ids)foreach(var pair in Catalog(version,ReadPack(version)))catalog[pair.Key]=pair.Value;localCatalogs[root]=catalog;}}
-        var selected=data.Where(x=>catalog.ContainsKey(x.Key)&&LocalCompatible(x.Key,x.Value)).ToDictionary(x=>x.Key,x=>x.Value);return PrepareDisplay(selected,catalog,true);
+        var selected=data.Where(x=>catalog.ContainsKey(x.Key)&&LocalLibrary.Valid(x.Key,x.Value)).ToDictionary(x=>x.Key,x=>x.Value);return PrepareDisplay(selected,catalog,true);
     }
     internal static void ApplyCore(Profile profile,string runtimeOverride){
         string id=UniversalSupport.Identify(profile.Root);if(id==null||id=="ch-current")throw new IOException("Choose Gorpg 1.23, Maple 1.7.2, 3.3.4, or 3.3.5 trial. CH is an English reference only.");

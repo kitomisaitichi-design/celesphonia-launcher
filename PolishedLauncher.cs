@@ -64,6 +64,8 @@ public class RuntimeControlsToggle : CheckBox {
 public class PolishedLauncher : ReplacementAwareForm {
     Color background=LauncherPaint.Ink,card=Color.FromArgb(17,29,38),muted=Color.FromArgb(153,174,182),accent=Color.FromArgb(29,91,99);
     CheckBox controlsToggle,englishOnInstall;ChoicePicker themePicker;bool settingControls;
+    SleekButton originalSaveSet,sessionSaveSet;
+    string sessionSelection;
     Dictionary<Control,Tuple<Color,Color>> originalColors=new Dictionary<Control,Tuple<Color,Color>>();
     Settings settings;ListBox profiles=new ListBox();ContentScroller main=new ContentScroller();Panel sidebar,playPage,installPage,savePage,helpPage,filesPage,englishPage,localPage;
     LocalTranslationPage localUi;
@@ -125,8 +127,7 @@ public class PolishedLauncher : ReplacementAwareForm {
                 var config=LauncherUpdate.Load();
                 if(!config.AutoCheck||string.IsNullOrEmpty(config.Repository))return;
                 var latest=await Task.Run(()=>LauncherUpdate.Check(config));
-                if(latest==null||IsDisposed||latest.Tag==config.LastNotifiedTag)return;
-                config.LastNotifiedTag=latest.Tag;LauncherUpdate.Save(config);
+                if(IsDisposed||Disposing||busy||!Enabled||!LauncherUpdate.RecordNotification(latest))return;
                 status.Text="Launcher "+latest.Version+" is available · Help → Check launcher updates";
                 if(LauncherLanguage.Show(this,"Celesphonia launcher "+latest.Version+" is available from "+latest.Repository+
                     ".\r\nGame versions, saves and settings will stay untouched.\r\n\r\nCheck and install this launcher update now?",
@@ -135,7 +136,13 @@ public class PolishedLauncher : ReplacementAwareForm {
         };
         Activated+=delegate{if(!previewMode&&!busy&&Selected!=null)LoadEnglishStatus(Selected);};
         timer.Interval=3500;timer.Tick+=async delegate{if(busy||checkingRunning||previewMode)return;checkingRunning=true;try{var snapshot=new Settings{Profiles=LibraryProfiles.ToList()};bool now=await Task.Run(()=>Store.Running(snapshot));if(!IsDisposed&&now!=running){running=now;UpdateActions();}}catch{}finally{checkingRunning=false;}};timer.Start();
-        FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;if(!ReplacementPending)status.Text="Finishing the current operation · please close this window afterward.";}else{if(scanCancellation!=null)scanCancellation.Cancel();if(!preview)Store.Write(settings);}};
+        FormClosing+=delegate(object sender,FormClosingEventArgs e){
+            if(busy){e.Cancel=true;if(!ReplacementPending)status.Text="Finishing the current operation · please close this window afterward.";return;}
+            if(!preview)try{Store.Write(settings);}catch(Exception error){
+                if(LauncherLanguage.Show(this,error.Message+"\r\n\r\n"+LauncherLanguage.T("Close without saving launcher settings?"),"Celesphonia",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){e.Cancel=true;return;}
+            }
+            if(scanCancellation!=null)scanCancellation.Cancel();
+        };
         FormClosed+=delegate{timer.Stop();timer.Dispose();if(!previewMode)LocalTranslation.PauseOwned();};
         ApplyTheme(settings.LauncherTheme??"Midnight");
         Resize+=delegate{LayoutViewport();};LayoutViewport();
@@ -252,7 +259,7 @@ public class PolishedLauncher : ReplacementAwareForm {
         saveCount=LabelAt(saves,"",18,14,754,26,13,true);savePath=LabelAt(saves,"",18,49,774,30,9,false,muted);
         var runtimeCard=new SleekCard{Location=new Point(0,132),Size=new Size(812,90),BackColor=card};playPage.Controls.Add(runtimeCard);
         controlsToggle=new RuntimeControlsToggle{Text="Enable runtime controls for this game",Location=new Point(12,8),Size=new Size(788,46),BackColor=Color.Transparent,ForeColor=ForeColor,Font=new Font("Segoe UI",12,FontStyle.Bold),AccessibleName="Enable runtime controls before launching",AccessibleDescription="Click anywhere on this row or press Space to choose runtime controls for the next launch."};runtimeCard.Controls.Add(controlsToggle);
-        controlsToggle.CheckedChanged+=delegate{if(settingControls||Selected==null)return;Selected.RuntimeControls=controlsToggle.Checked;if(!previewMode)Store.Write(settings);};
+        controlsToggle.CheckedChanged+=delegate{if(settingControls||Selected==null)return;Selected.RuntimeControls=controlsToggle.Checked;if(!previewMode)Guard(()=>Store.Write(settings));};
         var runtimeNote=LabelAt(runtimeCard,"Ctrl+Shift+G opens the menu · Change shortcut in panel · Separate session saves",16,59,780,23,9,false,muted);
         BindHint(controlsToggle,runtimeNote,"Remembered per game. Click this row or press Space to choose controls for the next launch.");
         playButton=ButtonAt(playPage,"Play selected game",0,238,354,50,()=>Guard(Launch),true);
@@ -323,7 +330,10 @@ public class PolishedLauncher : ReplacementAwareForm {
         var panel=new SleekCard{Location=new Point(0,145),Size=new Size(812,155),BackColor=card};savePage.Controls.Add(panel);
         saveNote=LabelAt(panel,"",18,16,776,32,15,true);
         saveFolder=LabelAt(panel,"",18,57,776,46,10,false,muted);
-        openSaveButton=ButtonAt(panel,"Open save folder",18,109,234,35,()=>Guard(OpenSaves),false);
+        openSaveButton=ButtonAt(panel,"Open save folder",18,109,212,35,()=>Guard(()=>OpenSaveFolder(SaveTarget())),false);
+        originalSaveSet=(SleekButton)ButtonAt(panel,"Game saves",245,109,225,35,()=>{sessionSelection=null;UpdateProfile();},false);
+        sessionSaveSet=(SleekButton)ButtonAt(panel,"Control session saves",481,109,313,35,()=>{if(Selected!=null&&RuntimeSupport.SessionProfile(Selected)!=null){sessionSelection=Selected.Id;UpdateProfile();}},false);
+        originalSaveSet.Name="GameSaveSet";sessionSaveSet.Name="ControlSaveSet";
         backupButton=ButtonAt(savePage,"Back up now",0,333,248,47,()=>Guard(BackupNow),true);
         restoreButton=ButtonAt(savePage,"Restore backup",263,333,252,47,()=>Guard(Restore),false);
         copyButton=ButtonAt(savePage,"Copy from other version",531,333,281,47,()=>Guard(CopySaves),false);
@@ -388,7 +398,7 @@ public class PolishedLauncher : ReplacementAwareForm {
         ButtonAt(helpPage,"Open delta packs",552,338,260,44,()=>Guard(()=>{Directory.CreateDirectory(Path.Combine(Store.Home,"Delta Packs"));Process.Start("explorer.exe",Store.Q(Path.Combine(Store.Home,"Delta Packs")));}),false);
         LabelAt(helpPage,"APPEARANCE",0,406,400,23,10,true,muted);
         themePicker=new ChoicePicker{Location=new Point(0,437),Size=new Size(310,42),Font=Font,BackColor=card,ForeColor=ForeColor,AccessibleName="Launcher theme"};themePicker.Items.AddRange(new object[]{"Midnight","Violet","Ocean","Daylight"});themePicker.SelectedItem=settings.LauncherTheme??"Midnight";helpPage.Controls.Add(themePicker);
-        themePicker.SelectedIndexChanged+=delegate{ApplyTheme(themePicker.SelectedItem.ToString());if(!previewMode)Store.Write(settings);};
+        themePicker.SelectedIndexChanged+=delegate{ApplyTheme(themePicker.SelectedItem.ToString());if(!previewMode)Guard(()=>Store.Write(settings));};
         LabelAt(helpPage,"Themes apply to all launcher pages and menus.",329,439,478,39,10,false,muted);
         LabelAt(helpPage,"LAUNCHER UPDATES  ·  v"+LauncherUpdate.CurrentVersion,0,502,650,21,10,true,muted);
         ButtonAt(helpPage,"Check launcher updates",0,531,310,40,()=>CheckLauncherUpdate(),true);
@@ -463,6 +473,7 @@ public class PolishedLauncher : ReplacementAwareForm {
         playPage.Visible=page=="Play";installPage.Visible=page=="Install";savePage.Visible=page=="Saves";helpPage.Visible=page=="Help";filesPage.Visible=page=="Files";englishPage.Visible=page=="English";localPage.Visible=page=="Local TL";if(localPage.Visible)localUi.RefreshState();
         foreach(var b in navigation){((SleekButton)b).Selected=LauncherLanguage.Source(b)==page;b.ForeColor=LauncherLanguage.Source(b)==page?LauncherPaint.Gold:ForeColor;b.BackColor=background;b.Invalidate();}
         if(page=="Install")UpdateInstall();if(page=="Files")UpdateAvailability();
+        if(page=="Saves")UpdateProfile();
         if(page=="English"){if(Selected!=null&&!busy){if(previewMode)englishCurrent=EnglishSupport.Status(Selected);else LoadEnglishStatus(Selected);}UpdateEnglish();}
         FitPage();main.Position=0;
     }
@@ -472,7 +483,17 @@ public class PolishedLauncher : ReplacementAwareForm {
             profiles.SelectedItem=visible.FirstOrDefault(x=>x.Id==id)??(old==null?null:visible.FirstOrDefault(x=>x.Name==old.Name))??profiles.Items.OfType<Profile>().FirstOrDefault();
         }finally{profiles.EndUpdate();}UpdateProfile();
     }
+    Profile SaveTarget(){
+        var p=Selected;
+        if(p==null||sessionSelection==null||sessionSelection!=p.Id)return p;
+        var session=RuntimeSupport.SessionProfile(p);
+        if(session==null)throw new IOException("Control session saves are unavailable.");
+        return session;
+    }
     void UpdateProfile(){
+        if(Selected==null||sessionSelection!=Selected.Id||RuntimeSupport.SessionProfile(Selected)==null)sessionSelection=null;
+        originalSaveSet.Selected=sessionSelection==null;sessionSaveSet.Selected=sessionSelection!=null;
+        originalSaveSet.Invalidate();sessionSaveSet.Invalidate();
         var p=Selected;settingControls=true;controlsToggle.Checked=p!=null&&p.RuntimeControls;settingControls=false;controlsToggle.Enabled=p!=null&&!busy;if(p==null){
             englishCurrent=null;playName.Text="Add your first game";playInfo.Text="Open Files or Install to use an original archive, extracted game folder, or starting version.";
             playDiagram.Set(new[]{"Add a version","Choose English","Ready to play"},new[]{"Register an installed game or prepare one in Install.","Enable the matching English display pack from the English page.","Each version keeps its own saves and launch settings."},new[]{false,false,false});
@@ -483,11 +504,12 @@ public class PolishedLauncher : ReplacementAwareForm {
         }int count=CountSaves(p);playName.Text=p.Name.Replace(" - current installation","");statusCache.TryGetValue(p.Id,out englishCurrent);playInfo.Text=p.Note+"\r\nText: "+(englishCurrent==null?"Checking…":englishCurrent.Short);LoadEnglishStatus(p);
         playDiagram.Set(new[]{"Selected version","Its own saves","Back up & play"},new[]{p.Name,"Return to these saves every time you select this version.","A timestamped save backup is created before launch."},new[]{true,true,true});
         saveCount.Text=count+" save slots  ·  "+(count==0?"Ready for a new game":"Your progress is here");savePath.Text=p.SavePath;
-        saveTitle.Text=p.Name;saveNote.Text=count+" numbered save slots for this version";saveFolder.Text=p.SavePath;
+        var target=SaveTarget();
+        saveTitle.Text=target.Name;saveNote.Text=CountSaves(target)+" numbered save slots for this version";saveFolder.Text=target.SavePath;
         if(saveGuide!=null){
-            string backupRoot=Path.Combine(Store.Home,"Save Backups",p.Id);
+            string backupRoot=Path.Combine(Store.Home,"Save Backups",target.Id);
             int copies=Directory.Exists(backupRoot)?Directory.GetDirectories(backupRoot).Length:0;
-            int donors=LibraryProfiles.Count(x=>x.Id!=p.Id&&UpgradeSupport.CanTransfer(UniversalSupport.Identify(x.Root),UniversalSupport.Identify(p.Root)));
+            int donors=SaveDonors(p).Count();
             saveGuide.Text="2 · "+copies+" timestamped backup folder"+(copies==1?"":"s")+" available · "+
                 (donors==0?"No other verified compatible version to copy from.":donors+" compatible source version"+(donors==1?"":"s")+" for Copy.")+
                 "\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.";
@@ -643,7 +665,8 @@ public class PolishedLauncher : ReplacementAwareForm {
     void UpdateActions(){
         if(playButton==null||status==null)return;bool allowed=!busy&&!running&&!discovering;playButton.Enabled=!busy&&!running&&Selected!=null;
         gameFolderButton.Enabled=Selected!=null&&Directory.Exists(Selected.Root);saveFolderButton.Enabled=Selected!=null;
-        if(copyButton!=null){copyButton.Enabled=allowed&&Selected!=null&&LibraryProfiles.Any(x=>x.Id!=Selected.Id&&UpgradeSupport.CanTransfer(UniversalSupport.Identify(x.Root),UniversalSupport.Identify(Selected.Root)));backupButton.Enabled=allowed&&Selected!=null;restoreButton.Enabled=allowed&&Selected!=null;}
+        if(copyButton!=null){copyButton.Enabled=allowed&&Selected!=null&&SaveDonors(Selected).Any();backupButton.Enabled=allowed&&Selected!=null;restoreButton.Enabled=allowed&&Selected!=null;}
+        if(originalSaveSet!=null){originalSaveSet.Enabled=!busy&&Selected!=null;sessionSaveSet.Enabled=!busy&&RuntimeSupport.SessionProfile(Selected)!=null;}
         if(openSaveButton!=null)openSaveButton.Enabled=allowed&&Selected!=null;
         if(controlsButton!=null)controlsButton.Enabled=Selected!=null&&!busy;
         if(controlsToggle!=null)controlsToggle.Enabled=!busy&&Selected!=null;
@@ -679,21 +702,26 @@ public class PolishedLauncher : ReplacementAwareForm {
             return;
         }
         if(scanCancellation!=null)scanCancellation.Cancel();
-        var profile=Selected;Store.Write(settings);busy=true;SetEnabled(false);progress.Visible=true;
+        var profile=Selected;busy=true;SetEnabled(false);progress.Visible=true;
         var updates=new Progress<string>(message=>{if(!IsDisposed&&busy)status.Text=message;});
         var clock=Stopwatch.StartNew();
         try{
+            Store.Write(settings);
             var process=await Task.Run(()=>controls?RuntimeSupport.Launch(profile,message=>((IProgress<string>)updates).Report(message)):Store.Launch(profile,message=>((IProgress<string>)updates).Report(message)));
             running=true;status.Text=(controls?"Runtime controls started · Use Controls or your shortcut · ":"Game started · ")+profile.Name;
-            File.WriteAllText(Path.Combine(Store.Home,"launch-status.json"),Store.Json.Serialize(new{status="STARTED",profile=profile.Name,root=profile.Root,exe=profile.Exe,pid=process.Id,seconds=clock.Elapsed.TotalSeconds}),new System.Text.UTF8Encoding(false));
-            Store.Write(settings);
+            try{
+                File.WriteAllText(Path.Combine(Store.Home,"launch-status.json"),Store.Json.Serialize(new{status="STARTED",profile=profile.Name,root=profile.Root,exe=profile.Exe,pid=process.Id,seconds=clock.Elapsed.TotalSeconds}),new System.Text.UTF8Encoding(false));
+                Store.Write(settings);
+            }catch(Exception warning){status.Text+=" · "+warning.Message;}
         }catch(Exception e){
             status.Text="Launch stopped: "+e.Message;
-            File.WriteAllText(Path.Combine(Store.Home,"launch-status.json"),Store.Json.Serialize(new{status="FAILED",profile=profile.Name,root=profile.Root,exe=profile.Exe,error=e.ToString(),seconds=clock.Elapsed.TotalSeconds}),new System.Text.UTF8Encoding(false));
+            try{File.WriteAllText(Path.Combine(Store.Home,"launch-status.json"),Store.Json.Serialize(new{status="FAILED",profile=profile.Name,root=profile.Root,exe=profile.Exe,error=e.ToString(),seconds=clock.Elapsed.TotalSeconds}),new System.Text.UTF8Encoding(false));}
+            catch(Exception logError){status.Text+=" · "+logError.Message;}
             LauncherLanguage.Show(this,e.Message,"Launch",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }finally{busy=false;progress.Visible=false;SetEnabled(true);UpdateActions();}
     }
-    void OpenSaves(){Directory.CreateDirectory(Selected.SavePath);Process.Start("explorer.exe",Store.Q(Selected.SavePath));}
+    void OpenSaves(){OpenSaveFolder(Selected);}
+    void OpenSaveFolder(Profile p){Directory.CreateDirectory(p.SavePath);Process.Start("explorer.exe",Store.Q(p.SavePath));}
     string Folder(string title,string initial){using(var d=new FolderBrowserDialog{Description=title,SelectedPath=initial,ShowNewFolderButton=false})return d.ShowDialog(this)==DialogResult.OK?d.SelectedPath:null;}
     string PromptName(string initial){using(var dialog=new Form{Text="Name this version",ClientSize=new Size(475,125),Font=Font,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){var text=new TextBox{Location=new Point(16,16),Size=new Size(443,30),Text=initial};dialog.Controls.Add(text);var ok=new Button{Text="Add version",Location=new Point(313,71),Size=new Size(146,34),DialogResult=DialogResult.OK};dialog.Controls.Add(ok);dialog.AcceptButton=ok;StyleDialog(dialog);return dialog.ShowDialog(this)==DialogResult.OK?text.Text.Trim():null;}}
     void AddProfile(){string root=Folder("Select a game folder or the folder containing its extracted game.",settings.InstallRoot);if(root==null)return;root=UniversalSupport.FindGameRoot(root);Register(root,Path.GetFileName(root));}
@@ -1248,39 +1276,64 @@ public class PolishedLauncher : ReplacementAwareForm {
         }
     }
     Profile ChooseProfile(string title,IEnumerable<Profile> options){using(var dialog=new Form{Text=title,ClientSize=new Size(595,145),Font=Font,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){var box=new ComboBox{Location=new Point(18,24),Size=new Size(559,31),DropDownStyle=ComboBoxStyle.DropDownList};box.Items.AddRange(options.ToArray());if(box.Items.Count>0)box.SelectedIndex=0;dialog.Controls.Add(box);var ok=new Button{Text="Select",Location=new Point(429,87),Size=new Size(148,35),DialogResult=DialogResult.OK};dialog.Controls.Add(ok);dialog.AcceptButton=ok;StyleDialog(dialog);return dialog.ShowDialog(this)==DialogResult.OK?box.SelectedItem as Profile:null;}}
+    IEnumerable<Profile> SaveDonors(Profile destination) {
+        var version=UniversalSupport.Identify(destination.Root);
+        foreach(var source in LibraryProfiles) {
+            if(source.Id==destination.Id||!UpgradeSupport.CanTransfer(UniversalSupport.Identify(source.Root),version))continue;
+            var donor=sessionSelection==null?source:RuntimeSupport.SessionProfile(source);
+            if(donor!=null)yield return donor;
+        }
+    }
+    async void SaveAction(Func<string> operation) {
+        if(busy||Selected==null)return;
+        var snapshot=new Settings{Profiles=LibraryProfiles.ToList()};
+        busy=true;SetEnabled(false);progress.Visible=true;
+        try {
+            string result=await Task.Run(()=>{
+                if(Store.Running(snapshot))throw new IOException("Save and close the active game first.");
+                return operation();
+            });
+            UpdateProfile();status.Text=result;
+        } catch(Exception error) {
+            status.Text=error.Message;
+            LauncherLanguage.Show(this,error.Message,"Celesphonia Launcher",MessageBoxButtons.OK,MessageBoxIcon.Error);
+        } finally {busy=false;progress.Visible=false;SetEnabled(true);UpdateActions();}
+    }
     void BackupNow(){
-        if(Selected==null||!GameClosed())return;
-        var game=Selected;
+        if(busy||Selected==null)return;
+        var game=SaveTarget();
         status.Text="Creating a timestamped backup of "+game.Name+" saves…";
-        string folder=Store.Backup(game);
-        status.Text="Backup created for "+game.Name+": "+folder;
-        UpdateProfile();
-        if(saveGuide!=null)saveGuide.Text+="\r\nLatest backup: "+folder;
+        SaveAction(()=>"Backup created for "+game.Name+": "+Store.Backup(game));
     }
     void CopySaves(){
-        if(Selected==null||!GameClosed())return;
-        var destination=Selected;
-        var eligible=LibraryProfiles.Where(x=>x.Id!=destination.Id&&UpgradeSupport.CanTransfer(UniversalSupport.Identify(x.Root),UniversalSupport.Identify(destination.Root))).ToArray();
+        if(busy||Selected==null)return;
+        var destination=SaveTarget();bool controls=sessionSelection!=null;
+        var eligible=SaveDonors(Selected).ToArray();
         if(eligible.Length==0){LauncherLanguage.Show(this,"No verified compatible version is registered. Add the source version first, then select Copy again.","No compatible save source");return;}
         var source=ChooseProfile("Select the source of saves to copy",eligible);if(source==null)return;
         if(LauncherLanguage.Show(this,"COPY SAVES\r\nFrom: "+source.Name+"\r\nTo: "+destination.Name+
             "\r\n\r\nThe destination is backed up before replacement; source saves stay in place.\r\n\r\n"+
             RecipeSupport.SaveWarning(source,destination),"Confirm destination and source",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
         status.Text="Backing up "+destination.Name+" and copying compatible saves from "+source.Name+"…";
-        Store.ReplaceSaves(source.SavePath,destination);UpdateProfile();status.Text="Copied saves to "+destination.Name+". Source and destination backup preserved.";
+        SaveAction(()=>{
+            Store.ReplaceSaves(controls?Store.Backup(source):source.SavePath,destination);
+            return "Copied saves to "+destination.Name+". Source and destination backup preserved.";
+        });
     }
     void Restore(){
-        if(Selected==null||!GameClosed())return;
-        var game=Selected;string parent=Path.Combine(Store.Home,"Save Backups",game.Id);
+        if(busy||Selected==null)return;
+        var game=SaveTarget();string parent=Path.Combine(Store.Home,"Save Backups",game.Id);
         Directory.CreateDirectory(parent);
         string folder=Folder("Choose a backup folder for "+game.Name+" containing manifest.json.",parent);
         if(folder==null)return;
-        status.Text="Checking backup integrity for "+game.Name+"…";
-        Store.VerifyBackup(folder);
         if(LauncherLanguage.Show(this,"RESTORE SAVES\r\nDestination: "+game.Name+"\r\nBackup: "+folder+
             "\r\n\r\nCurrent destination saves will first be backed up. Restore then replaces the destination saves.","Confirm save restore",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
-        status.Text="Backing up existing saves and restoring "+game.Name+"…";
-        Store.ReplaceSaves(folder,game,true);UpdateProfile();status.Text="Backup restored to "+game.Name+"; previous destination saves backed up.";
+        status.Text="Checking backup integrity for "+game.Name+"…";
+        SaveAction(()=>{
+            Store.VerifyBackup(folder);
+            Store.ReplaceSaves(folder,game,true);
+            return "Backup restored to "+game.Name+"; previous destination saves backed up.";
+        });
     }
     static string ReadableBytes(long bytes){
         if(bytes>=1024L*1024*1024)return (bytes/(1024.0*1024*1024)).ToString("N2")+" GB";

@@ -37,6 +37,37 @@ public static class Store {
     public static readonly string Home = Path.GetDirectoryName(typeof(Store).Assembly.Location);
     public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
     public static string Config { get { return Path.Combine(Home, "profiles.json"); } }
+    public static bool RecoveredSettings { get; private set; }
+    static bool ValidSettings(string text) {
+        try {
+            var s=Json.Deserialize<Settings>(text);
+            if(s==null||s.Profiles==null||s.Profiles.Any(p=>p==null||String.IsNullOrWhiteSpace(p.Root)))return false;
+            MapPaths(s,false);
+            return true;
+        } catch(ArgumentException){return false;}
+          catch(InvalidOperationException){return false;}
+          catch(FormatException){return false;}
+          catch(IOException){return false;}
+    }
+    public static void RecoverSettings() {
+        // I/O failures (including a temporary lock) must not be confused with corrupt JSON.
+        string previous=Config+".previous";
+        bool current=File.Exists(Config);
+        if(current&&ValidSettings(File.ReadAllText(Config,Encoding.UTF8)))return;
+        if(!File.Exists(previous)) {
+            if(!current)return;
+            throw new IOException("The profile list could not be read. Your game and save files are unchanged.");
+        }
+        string data=File.ReadAllText(previous,Encoding.UTF8);
+        if(!ValidSettings(data))throw new IOException("The profile list could not be read. Your game and save files are unchanged.");
+        string id=Guid.NewGuid().ToString("N"),temp=Config+"."+id+".new";
+        try {
+            File.WriteAllText(temp,data,new UTF8Encoding(false));
+            if(current)File.Replace(temp,Config,Config+".damaged-"+id);
+            else File.Move(temp,Config);
+            RecoveredSettings=true;
+        } finally {if(File.Exists(temp))File.Delete(temp);}
+    }
     public static Settings Read() {
         var settings=Json.Deserialize<Settings>(File.ReadAllText(Config, Encoding.UTF8));
         if(settings.Profiles==null)settings.Profiles=new List<Profile>();
@@ -77,11 +108,15 @@ public static class Store {
             string.Equals(CanonicalRoot(x),exact,StringComparison.OrdinalIgnoreCase));
     }
     public static void Write(Settings settings) {
-        string temp = Config + ".new";
+        string temp = Config + "."+Guid.NewGuid().ToString("N")+".new";
         var portable=Json.Deserialize<Settings>(Json.Serialize(settings));
         MapPaths(portable,true);
-        File.WriteAllText(temp, Json.Serialize(portable), new UTF8Encoding(false));
-        if (File.Exists(Config)) File.Replace(temp, Config, Config + ".previous"); else File.Move(temp, Config);
+        string data=Json.Serialize(portable);
+        if(File.Exists(Config)&&File.ReadAllText(Config,Encoding.UTF8)==data)return;
+        try {
+            File.WriteAllText(temp, data, new UTF8Encoding(false));
+            if (File.Exists(Config)) File.Replace(temp, Config, Config + ".previous"); else File.Move(temp, Config);
+        } finally {if(File.Exists(temp))File.Delete(temp);}
         SharedInstallationIndex.Remember(settings.Profiles);
     }
     public static string Q(string s) { return "\"" + s.Replace("\"", "") + "\""; }
@@ -146,36 +181,44 @@ public static class Store {
     }
     public static string[] SaveFiles(string folder) { return Directory.Exists(folder) ? Directory.GetFiles(folder).Where(IsSave).ToArray() : new string[0]; }
     public static string Hash(string path) { using (var s = File.OpenRead(path)) using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
+    static string SaveJournal(string folder) {
+        string key=Path.GetFullPath(folder).TrimEnd('\\','/').ToUpperInvariant();
+        using(var sha=SHA256.Create())
+            return Path.Combine(Home,"Staging","SaveTransfers",BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-","")+".json");
+    }
+    public static void RecoverSaves(string folder) {
+        FileBatch.Recover(folder,SaveJournal(folder),Path.Combine(Home,"Save Backups"),true);
+    }
     public static string Backup(Profile p) {
+        RecoverSaves(p.SavePath);
         string folder = Path.Combine(Home, "Save Backups", p.Id, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6));
         Directory.CreateDirectory(folder);
         var hashes = new Dictionary<string, string>();
         foreach (string f in SaveFiles(p.SavePath)) { string to = Path.Combine(folder, Path.GetFileName(f)); File.Copy(f, to); hashes[Path.GetFileName(f)] = Hash(to); }
         File.WriteAllText(Path.Combine(folder, "manifest.json"), Json.Serialize(new { profile = p.Name, version = UniversalSupport.Identify(p.Root), originalSavePath = p.SavePath, created = DateTimeOffset.Now.ToString("o"), files = hashes }), Encoding.UTF8);
+        VerifyBackup(folder);
         return folder;
     }
     public static void ReplaceSaves(string source, Profile target, bool allowEmpty = false) {
         UpgradeSupport.ValidateSaveSource(source,target);
+        RecoverSaves(source);
+        if(File.Exists(Path.Combine(source,"manifest.json")))VerifyBackup(source);
         string[] files = SaveFiles(source);
         if (files.Length == 0 && !allowEmpty) throw new IOException("The source contains no RPG Maker save files.");
         if (Path.GetFullPath(source).TrimEnd('\\').Equals(Path.GetFullPath(target.SavePath).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) throw new IOException("Source and destination save folders are the same.");
         string recovery = Backup(target);
         Directory.CreateDirectory(target.SavePath);
-        string stage = Path.Combine(Home, "Staging", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(stage);
-        foreach (string f in files) File.Copy(f, Path.Combine(stage, Path.GetFileName(f)));
+        string journal=SaveJournal(target.SavePath),backups=Path.Combine(Home,"Save Backups");
+        var wanted=files.ToDictionary(Path.GetFileName,Hash,StringComparer.OrdinalIgnoreCase);
+        foreach(string old in SaveFiles(recovery))if(!wanted.ContainsKey(Path.GetFileName(old)))wanted.Add(Path.GetFileName(old),null);
+        if(File.Exists(Path.Combine(source,"manifest.json")))VerifyBackup(source);
+        var batch=FileBatch.Prepare(target.SavePath,journal,backups,recovery.Substring(backups.Length+1),wanted,true);
         try {
-            // Copy complete files into place; delete only recognized save files absent from this set.
-            foreach (string f in SaveFiles(stage)) {
-                string destination = Path.Combine(target.SavePath, Path.GetFileName(f));
-                string temp = destination + ".launcher-new";
-                File.Copy(f, temp, true);
-                if (File.Exists(destination)) File.Replace(temp, destination, null); else File.Move(temp, destination);
-            }
-            var names = new HashSet<string>(files.Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
-            foreach (string f in SaveFiles(target.SavePath)) if (!names.Contains(Path.GetFileName(f))) File.Delete(f);
-        } catch (Exception error) { throw new IOException("Save operation failed. Your previous saves are backed up at " + recovery + ". " + error.Message, error); }
-        finally { foreach (string f in Directory.GetFiles(stage)) File.Delete(f); Directory.Delete(stage); }
+            batch.Commit(target.SavePath,journal,source);
+        } catch(Exception error) {
+            FileBatch.Recover(target.SavePath,journal,backups,true,true);
+            throw new IOException("Save operation failed. Your previous saves are backed up at " + recovery + ". " + error.Message, error);
+        }
     }
     public static void VerifyBackup(string folder) {
         string manifest = Path.Combine(folder, "manifest.json");

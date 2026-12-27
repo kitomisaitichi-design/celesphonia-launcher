@@ -61,7 +61,7 @@ internal sealed class InstallationCheck {
         return state;
     }
 
-    static Dictionary<string,string> ReadIndex() {
+    internal static Dictionary<string,string> ReadIndex() {
         using(var stream=typeof(InstallationCheck).Assembly.GetManifestResourceStream("Celesphonia.LauncherFiles.json")) {
             if(stream==null)throw new InvalidDataException();
             using(var reader=new StreamReader(stream,Encoding.UTF8)) {

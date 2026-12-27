@@ -7,6 +7,14 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 public static class RuntimeSupport {
+    public static Profile SessionProfile(Profile game) {
+        if(game==null||String.IsNullOrEmpty(game.Id))return null;
+        string home=Store.Child(Path.Combine(Store.Home,"Control Sessions"),game.Id);
+        string folder=Path.Combine(home,"save");
+        if(!File.Exists(Path.Combine(home,"seed.json"))||!Directory.Exists(folder))return null;
+        return new Profile{Id=game.Id+"-controls",Name=game.Name+LauncherLanguage.T(" · Runtime controls"),
+            Root=game.Root,Exe=game.Exe,SavePath=folder};
+    }
     static byte[] Resource(string name) {
         using(var s=typeof(RuntimeSupport).Assembly.GetManifestResourceStream("Celesphonia."+name)) {
             if(s==null)throw new IOException("Runtime controls are missing from this launcher.");
@@ -30,6 +38,7 @@ public static class RuntimeSupport {
             if(aliases.Count>1)throw new IOException("Several legacy control sessions match this game's saves. Preserve them and select a unique source before upgrading.");
             if(aliases.Count==1){from=aliases[0];sourceSaves=Path.Combine(from,"save");preferences=Path.Combine(from,"panel-settings.json");}
         }
+        if(carrySaves)Store.RecoverSaves(sourceSaves);
         bool saves=carrySaves&&Directory.Exists(sourceSaves)&&Store.SaveFiles(sourceSaves).Length>0;
         if(!saves&&!File.Exists(preferences))return;
         if(Directory.Exists(to))throw new IOException("The upgrade's control session already exists; preserve it and choose a new destination.");
@@ -56,6 +65,8 @@ public static class RuntimeSupport {
     public static string Prepare(Profile p) {
         string home=Store.Child(Path.Combine(Store.Home,"Control Sessions"),p.Id);
         string app=Path.Combine(home,"app"),saves=Path.Combine(home,"save");
+        Store.RecoverSaves(p.SavePath);
+        Store.RecoverSaves(saves);
         Directory.CreateDirectory(app);Directory.CreateDirectory(saves);
         // Some shipped NW.js executables prioritize their own package.json even
         // over --nwapp. Run a private copy of the engine beside our own manifest.
