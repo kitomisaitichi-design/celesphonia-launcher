@@ -1,5 +1,11 @@
 # Launcher updates
 
+## 1.0.50 — Installation check
+
+Open Help → Check installation to verify launcher files and check the selected game’s startup files. Copy report leaves out personal paths and saves.
+
+Windows now shows the launcher name and version in File Properties.
+
 ## 1.0.49 — Three-in-One Ver1.081
 
 - Detects Ver1.081 and verifies its **5,230 creator files / 11,797 native files**. Install with **GoRPG 1.23 + the 1.081 creator bundle**, or combine exact originals from archives, folders and individual files.

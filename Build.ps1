@@ -26,6 +26,10 @@ $taskNativeReferences = @(Get-ChildItem -LiteralPath $taskRoot -Filter 'NativeRe
 $taskFiles += $taskNativeReferences
 $taskFiles += '/resource:' + (Join-Path $taskRoot 'LocalTranslationRuntime.js') + ',Celesphonia.LocalTranslationRuntime.js'
 $taskFiles += Join-Path $taskSource 'NotesReader.cs'
+$taskFiles += Join-Path $taskSource 'InstallationCheck.cs'
+& $Python (Join-Path $taskRoot 'BuildPortablePackage.py') --write-file-index
+if ($LASTEXITCODE -ne 0) { throw 'Launcher companion file index failed.' }
+$taskFiles += '/resource:' + (Join-Path $taskRoot 'Staging/launcher-files.json') + ',Celesphonia.LauncherFiles.json'
 $taskFiles += '/resource:' + (Join-Path $taskRoot 'Staging/note-resources/README.md.gz') + ',Celesphonia.QuickStart.md'
 $taskFiles += '/resource:' + (Join-Path $taskRoot 'Staging/note-resources/LAUNCHER CHANGELOG.md.gz') + ',Celesphonia.LauncherChangelog.md'
 $taskFiles += @(Get-ChildItem -LiteralPath (Join-Path $taskRoot 'docs/images') -Filter '*.png' -File | Where-Object { $_.Name -match '^(stat-layout|text-memory|notification|equipment|destination|imprint|enemy-info-stats|skill-tooltip-formula|skill-fields|v107|local)-' } | ForEach-Object { '/resource:' + $_.FullName + ',Celesphonia.Notes.' + $_.Name })

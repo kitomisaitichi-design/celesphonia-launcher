@@ -244,6 +244,12 @@ public static class PortableMain {
         if(args.Length==1&&args[0]=="--local-tl-worker")return LocalTranslationWorker.Main();
         try {
             Store.Json.MaxJsonLength=256*1024*1024;
+            if(args.Length==1 && args[0]=="--diagnostics"){
+                Application.EnableVisualStyles();
+                LauncherLanguage.Initialize(Store.Home);
+                using(var checks=new InstallationCheckWindow(null))Application.Run(checks);
+                return 0;
+            }
             // The isolated helper runs from an EXE copy outside Store.Home;
             // pass the actual installed home explicitly before normal startup.
             if(args.Length==4 && args[0]=="--apply-launcher-update"){

@@ -375,21 +375,24 @@ public class PolishedLauncher : ReplacementAwareForm {
     }
     void BuildHelp(){
         helpPage=Page();LabelAt(helpPage,"HELP & SETTINGS",0,0,760,24,10,true,muted);
-        LabelAt(helpPage,"Everything in one place",0,32,812,47,24,true);
-        LabelAt(helpPage,"INSTALLING",0,109,790,24,10,true,muted);
-        LabelAt(helpPage,"Install → choose a version → choose original files.\r\nUse a complete creator update plus clean GoRPG for new installations. An existing compatible version can be upgraded with verified save carryover.",0,144,805,87,10,false,muted);
-        LabelAt(helpPage,"MANAGING GAMES",0,248,790,24,10,true,muted);
-        LabelAt(helpPage,"Right-click an installed game (or use Manage / Uninstall) to play, open folders, back up saves, upgrade, change English, or remove a version.\r\nUninstall only removes hash-verified managed files; archives, saves and unknown files stay.",0,284,805,87,10,false,muted);
-        ButtonAt(helpPage,"Quick start guide",0,390,281,44,()=>OpenNotes(0),true);
-        ButtonAt(helpPage,"Notes & changelogs",294,390,245,44,()=>OpenNotes(1),false);
-        ButtonAt(helpPage,"Open delta packs",552,390,260,44,()=>Guard(()=>{Directory.CreateDirectory(Path.Combine(Store.Home,"Delta Packs"));Process.Start("explorer.exe",Store.Q(Path.Combine(Store.Home,"Delta Packs")));}),false);
-        LabelAt(helpPage,"APPEARANCE",0,471,400,23,10,true,muted);
-        themePicker=new ChoicePicker{Location=new Point(0,503),Size=new Size(310,42),Font=Font,BackColor=card,ForeColor=ForeColor,AccessibleName="Launcher theme"};themePicker.Items.AddRange(new object[]{"Midnight","Violet","Ocean","Daylight"});themePicker.SelectedItem=settings.LauncherTheme??"Midnight";helpPage.Controls.Add(themePicker);
+        LabelAt(helpPage,"Everything in one place",0,32,536,47,24,true);
+        ButtonAt(helpPage,"Check installation",552,32,260,44,()=>{
+            using(var dialog=new InstallationCheckWindow(Selected))dialog.ShowDialog(this);
+        },true).Name="CheckInstallation";
+        LabelAt(helpPage,"INSTALLING",0,100,790,24,10,true,muted);
+        LabelAt(helpPage,"Install → choose a version → choose original files.\r\nUse a complete creator update plus clean GoRPG for new installations. An existing compatible version can be upgraded with verified save carryover.",0,130,805,76,10,false,muted);
+        LabelAt(helpPage,"MANAGING GAMES",0,218,790,24,10,true,muted);
+        LabelAt(helpPage,"Right-click an installed game (or use Manage / Uninstall) to play, open folders, back up saves, upgrade, change English, or remove a version.\r\nUninstall only removes hash-verified managed files; archives, saves and unknown files stay.",0,248,805,76,10,false,muted);
+        ButtonAt(helpPage,"Quick start guide",0,338,281,44,()=>OpenNotes(0),true);
+        ButtonAt(helpPage,"Notes & changelogs",294,338,245,44,()=>OpenNotes(1),false);
+        ButtonAt(helpPage,"Open delta packs",552,338,260,44,()=>Guard(()=>{Directory.CreateDirectory(Path.Combine(Store.Home,"Delta Packs"));Process.Start("explorer.exe",Store.Q(Path.Combine(Store.Home,"Delta Packs")));}),false);
+        LabelAt(helpPage,"APPEARANCE",0,406,400,23,10,true,muted);
+        themePicker=new ChoicePicker{Location=new Point(0,437),Size=new Size(310,42),Font=Font,BackColor=card,ForeColor=ForeColor,AccessibleName="Launcher theme"};themePicker.Items.AddRange(new object[]{"Midnight","Violet","Ocean","Daylight"});themePicker.SelectedItem=settings.LauncherTheme??"Midnight";helpPage.Controls.Add(themePicker);
         themePicker.SelectedIndexChanged+=delegate{ApplyTheme(themePicker.SelectedItem.ToString());if(!previewMode)Store.Write(settings);};
-        LabelAt(helpPage,"Themes apply to all launcher pages and menus.",329,509,478,39,10,false,muted);
-        LabelAt(helpPage,"LAUNCHER UPDATES  ·  v"+LauncherUpdate.CurrentVersion,0,552,650,21,10,true,muted);
-        ButtonAt(helpPage,"Check launcher updates",0,581,310,37,()=>CheckLauncherUpdate(),true);
-        ButtonAt(helpPage,"GitHub source",330,581,236,37,()=>ConfigureLauncherUpdates(),false);
+        LabelAt(helpPage,"Themes apply to all launcher pages and menus.",329,439,478,39,10,false,muted);
+        LabelAt(helpPage,"LAUNCHER UPDATES  ·  v"+LauncherUpdate.CurrentVersion,0,502,650,21,10,true,muted);
+        ButtonAt(helpPage,"Check launcher updates",0,531,310,40,()=>CheckLauncherUpdate(),true);
+        ButtonAt(helpPage,"GitHub source",330,531,236,40,()=>ConfigureLauncherUpdates(),false);
     }
     NotesReader notesReader;
     void OpenNotes(int source){

@@ -1,5 +1,15 @@
 # Celesphonia Mod Library
 
+## 1.0.50 — Installation check
+
+Open Help → Check installation to verify launcher files and check the selected game’s startup files. Copy report leaves out personal paths and saves.
+
+Windows now shows the launcher name and version in File Properties.
+
+Companion files are checked by hash. Game startup files are checked for readability.
+
+If the library cannot open, run `"Celesphonia Portable Switcher.exe" --diagnostics` from the launcher folder.
+
 ## Latest game support — Ver1.081
 
 Launcher 1.0.49 supports fresh installs and direct upgrades to Three-in-One 3.3.5 Ver1.081. Use clean GoRPG 1.23 plus the 1.081 creator archive, or combine exact original archives, folders and individual files. All 12 supported earlier 3.3.5 builds can carry saves forward. The English overlay adds 41 display entries, and the in-app creator notes include both 1.08 and 1.081. [Upgrade instructions](UPGRADE%20PATHS.md) · [Release trace](docs/v1081-support-trace.md).

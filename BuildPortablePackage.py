@@ -1,10 +1,27 @@
 """Rebuild the portable distribution; omit private profiles, saves and development probes."""
 import argparse,hashlib,json,os,pathlib,zipfile,shutil,sys
 HOME=pathlib.Path(__file__).resolve().parent
+TOP=['Celesphonia Portable Switcher.exe','EnglishRuntime.js','README.txt','mod-recipes.json','version-fingerprints.json']
+
+def companion_files(ids):
+ return TOP[1:]+['English/'+ident+'/'+name for ident in ids for name in ('manifest.json','dictionary.json','catalog.json')]
+
+def file_index(ids):
+ return {name:hashlib.sha256((HOME/name).read_bytes()).hexdigest() for name in companion_files(ids)}
+
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--archive',type=pathlib.Path)
  mode=parser.add_mutually_exclusive_group();mode.add_argument('--stage-only',action='store_true');mode.add_argument('--publish-verified-stage',action='store_true')
- args=parser.parse_args();target=(args.archive or HOME.parent/'Celesphonia-Delta-Launcher.zip').resolve()
+ mode.add_argument('--write-file-index',action='store_true')
+ args=parser.parse_args()
+ import EnglishCatalog as c
+ ids=c.IDS
+ if args.write_file_index:
+  index=HOME/'Staging'/'launcher-files.json'
+  index.parent.mkdir(parents=True,exist_ok=True)
+  index.write_text(json.dumps(file_index(ids),sort_keys=True,separators=(',',':')),encoding='utf-8')
+  return
+ target=(args.archive or HOME.parent/'Celesphonia-Delta-Launcher.zip').resolve()
  assert target.parent==HOME.parent.resolve() and target.suffix=='.zip'
  backlog=json.loads((HOME/'English/dialogue-backlog-summary.json').read_text('utf8'))
  bankhash=hashlib.sha256((HOME/'English/reviewed-translations.json').read_bytes()).hexdigest()
@@ -23,10 +40,10 @@ def main():
  if not evidenceCurrent:print('Historical broad-coverage reports are stale; current package is verified by its own manifests, embedded EXE and extracted release checks.')
  # Distribution is a runtime allowlist. Authoring reports, source, tests and
  # workflow documents stay here even when future passes create new files.
- top=['Celesphonia Portable Switcher.exe','EnglishRuntime.js','README.txt','mod-recipes.json','version-fingerprints.json']
- ids=('gorpg-1-23','maple-1-7-2','three-in-one-3-3-4','three-in-one-3-3-5-trial','three-in-one-3-3-5-v1-01')
- import EnglishCatalog as c
- ids=c.IDS
+ top=TOP
+ expected=json.dumps(file_index(ids),sort_keys=True,separators=(',',':')).encode('utf-8')
+ if expected not in (HOME/top[0]).read_bytes():
+  raise RuntimeError('Launcher file index is stale. Rebuild before packaging.')
  # Translation changes must rebuild the EXE snapshot too. Refuse a mixed release.
  import subprocess
  embeddedReport=HOME/'Tests/embedded-pack-check.json'
@@ -39,8 +56,7 @@ def main():
   assert not row['looseProblems'],'Rebuild launcher after pack changes.'
   assert row['dictionaryHash']==hashlib.sha256((HOME/'English'/ident/'dictionary.json').read_bytes()).hexdigest()
   assert row['catalogHash']==hashlib.sha256((HOME/'English'/ident/'catalog.json').read_bytes()).hexdigest()
- files=[(HOME/name,name) for name in top]
- files.extend((HOME/'English'/ident/name,'English/'+ident+'/'+name) for ident in ids for name in ('manifest.json','dictionary.json','catalog.json'))
+ files=[(HOME/name,name) for name in [top[0]]+companion_files(ids)]
  # The pre-1.0.3 auto-update allowlist rejects arbitrary new ZIP entries.
  # Localized PNGs are embedded inside the EXE resource; the public ZIP must
  # retain exactly the historical five roots plus three files per game pack.
