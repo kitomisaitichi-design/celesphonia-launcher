@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ هذا الهدف مثبت بالفعل — انتقل مباشرة إلى الملفات",
     "✓ Verified clean GoRPG base: ": "✓ القاعدة النظيفة الموثقة لـ GoRPG: ",
     "✓ Verified clean GoRPG base: {0}": "✓ القاعدة النظيفة الموثقة لـ GoRPG: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — إعداد الترجمة المحلية",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "تختفي قائمة المهام حتى تنشئ مهمة وتبقى تعليمات الإعداد ظاهرة.",
+    "Select a translation run.": "اختر مهمة ترجمة.",
+    "Choose New run to select a language and text categories.": "اختر «مهمة جديدة» لتحديد اللغة وفئات النصوص.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "اختر الإصدار أولاً. قم بتنفيذ عمليات النسخ الاحتياطي والاستعادة والنسخ، ثم طبقها فقط على سجلات تلك اللعبة.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0} مجلد نسخ احتياطي مؤرخ {1} متاح · {2}\r\nيقوم Backup بإنشاء نسخة؛ يقوم Restore and Copy بحفظ الحفظات السابقة للوجهة أولاً."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

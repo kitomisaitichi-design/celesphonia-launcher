@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ 이 타겟은 이미 설치되어 있습니다 — 파일에서 직접 전환하세요",
     "✓ Verified clean GoRPG base: ": "✓ 검증된 깨끗한 GoRPG 기반: ",
     "✓ Verified clean GoRPG base: {0}": "✓ 검증된 깨끗한 GoRPG 기반: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "마법소녀 창란성 1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "마법소녀 창란성 1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — 로컬 번역 설정",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "작업을 만들 때까지 목록을 숨겨 설정 안내가 가려지지 않습니다.",
+    "Select a translation run.": "번역 작업을 선택하세요.",
+    "Choose New run to select a language and text categories.": "새 작업을 선택하여 언어와 텍스트 종류를 지정하세요.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "먼저 버전을 선택하세요. 백업, 복원 및 복사 작업을 수행한 후 해당 게임의 저장 데이터에만 적용하세요.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0} 타임스탬프가 적용된 백업 폴더{1} 이용 가능 · {2}\r\nBackup은 복사본을 생성합니다. Restore 및 Copy는 대상의 이전 저장 파일을 먼저 보존합니다."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

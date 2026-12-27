@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ यह टारगेट पहले से ही इंस्टॉल है — Files में सीधे स्विच करें",
     "✓ Verified clean GoRPG base: ": "✓ सत्यापित क्लीन GoRPG बेस: ",
     "✓ Verified clean GoRPG base: {0}": "✓ सत्यापित क्लीन GoRPG बेस: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — स्थानीय अनुवाद सेटअप",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "पहला काम बनाने तक सूची छिपी रहती है और सेटअप के निर्देश दिखाई देते हैं।",
+    "Select a translation run.": "अनुवाद का काम चुनें।",
+    "Choose New run to select a language and text categories.": "भाषा और पाठ की श्रेणियाँ चुनने के लिए नया काम बनाएँ।",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "पहले एक वर्ज़न चुनें। बैकअप, रिस्टोर और कॉपी एक्शन को फिर केवल उस गेम के सेव्स पर लागू करें।",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0} टाइमस्टैंक वाला बैकअप फ़ोल्डर{1} उपलब्ध है · {2}\r\nBackup एक कॉपी बनाता है; Restore and Copy पहले डेस्टिनेशन के पिछले सेव्स को सुरक्षित रखता है।"
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

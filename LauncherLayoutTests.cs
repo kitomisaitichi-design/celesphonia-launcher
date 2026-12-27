@@ -80,6 +80,11 @@ public static class LauncherLayoutTests {
         int count=0;
         foreach(Control c in parent.Controls){
             if(!c.Visible)continue;
+            if(parent is LocalTranslationPage && c is ListBox){
+                if(((ListBox)c).Items.Count==0)throw new InvalidOperationException("Empty Local TL list covers the setup area.");
+                if(parent.Controls.OfType<Label>().Any(label=>label.Visible&&label.Bounds.IntersectsWith(c.Bounds)))
+                    throw new InvalidOperationException("Local TL list overlaps its instructions.");
+            }
             if(c is Button){
                 count++;
                 foreach(Control sibling in parent.Controls){

@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ Mục tiêu này đã được cài đặt — chuyển trực tiếp vào Files",
     "✓ Verified clean GoRPG base: ": "✓ Cơ sở GoRPG sạch đã được xác minh: ",
     "✓ Verified clean GoRPG base: {0}": "✓ Cơ sở GoRPG sạch đã được xác minh: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — Thiết lập dịch cục bộ",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "Danh sách được ẩn cho đến khi có tác vụ. Hướng dẫn thiết lập luôn hiển thị.",
+    "Select a translation run.": "Chọn một tác vụ dịch.",
+    "Choose New run to select a language and text categories.": "Tạo tác vụ mới để chọn ngôn ngữ và danh mục văn bản.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "Hãy chọn phiên bản trước. Các thao tác sao lưu, khôi phục và sao chép sau đó chỉ áp dụng cho các bản lưu của trò chơi đó.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "Thư mục sao lưu có dấu thời gian {0}{1} có sẵn · {2}\r\nBackup tạo một bản sao; Restore and Copy trước hết sẽ lưu giữ các lưu chỉ mục trước đó của đích."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

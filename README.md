@@ -1,5 +1,9 @@
 # Celesphonia Mod Library
 
+## 1.0.52 — Local TL setup
+
+The run list stays hidden until you have a run. Setup instructions remain visible.
+
 ## 1.0.51 — Recovery and save management
 
 In Saves, choose Game saves or Control session saves before copying, backing up or restoring. The two sets stay separate.

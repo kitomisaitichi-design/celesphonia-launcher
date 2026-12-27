@@ -499,7 +499,7 @@ public class PolishedLauncher : ReplacementAwareForm {
             playDiagram.Set(new[]{"Add a version","Choose English","Ready to play"},new[]{"Register an installed game or prepare one in Install.","Enable the matching English display pack from the English page.","Each version keeps its own saves and launch settings."},new[]{false,false,false});
             saveCount.Text="No game selected";savePath.Text="Add an installed version to see its save folder.";
             saveTitle.Text="Choose an installed game";saveNote.Text="No game selected";saveFolder.Text="Open Files to select a game, or Install to add one.";
-            if(saveGuide!=null)saveGuide.Text="2 · Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.";
+            if(saveGuide!=null)saveGuide.Text="Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.";
             UpdateEnglish();UpdateActions();return;
         }int count=CountSaves(p);playName.Text=p.Name.Replace(" - current installation","");statusCache.TryGetValue(p.Id,out englishCurrent);playInfo.Text=p.Note+"\r\nText: "+(englishCurrent==null?"Checking…":englishCurrent.Short);LoadEnglishStatus(p);
         playDiagram.Set(new[]{"Selected version","Its own saves","Back up & play"},new[]{p.Name,"Return to these saves every time you select this version.","A timestamped save backup is created before launch."},new[]{true,true,true});
@@ -510,7 +510,7 @@ public class PolishedLauncher : ReplacementAwareForm {
             string backupRoot=Path.Combine(Store.Home,"Save Backups",target.Id);
             int copies=Directory.Exists(backupRoot)?Directory.GetDirectories(backupRoot).Length:0;
             int donors=SaveDonors(p).Count();
-            saveGuide.Text="2 · "+copies+" timestamped backup folder"+(copies==1?"":"s")+" available · "+
+            saveGuide.Text=copies+" timestamped backup folder"+(copies==1?"":"s")+" available · "+
                 (donors==0?"No other verified compatible version to copy from.":donors+" compatible source version"+(donors==1?"":"s")+" for Copy.")+
                 "\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.";
         }

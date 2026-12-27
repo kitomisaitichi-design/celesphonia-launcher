@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ இந்த இலக்கு ஏற்கனவே நிறுவப்பட்டுள்ளது — நேரடியாக Files-இல் மாற்றவும்",
     "✓ Verified clean GoRPG base: ": "✓ ვერიფიცირებული სუფთა GoRPG ბაზა: ",
     "✓ Verified clean GoRPG base: {0}": "✓ ვერიფიცირებული სუფთა GoRPG ბაზა: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — Yerel çeviri ayarları",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "Bir görev oluşturana kadar liste gizlenir. Kurulum yönergeleri görünür kalır.",
+    "Select a translation run.": "Bir çeviri görevi seçin.",
+    "Choose New run to select a language and text categories.": "Dil ve metin kategorilerini seçmek için yeni görev oluşturun.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "முதலில் ஒரு பதிப்பைத் தேர்ந்தெடுக்கவும். பேக்கப், ரிஸ்டார் மற்றும் நகல் நடவடிக்கைகளை அடுத்து அந்த விளையாட்டின் சேவ்களில் மட்டும் பயன்படுத்தவும்.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0} טמפוס கால உள்ள நிலையான கோப்புறை {1} கிடைக்கிறது · {2}\r\nBackup ஒரு நகலை உருவாக்குகிறது; Restore and Copy முதலில் இலக்கின் முந்தைய சேமிப்புகளைப் பராமரிக்கிறது."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

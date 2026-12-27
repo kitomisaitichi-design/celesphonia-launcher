@@ -35,8 +35,12 @@ public class LocalTranslationPage:UserControl {
  void Arrange(){
   int w=Width,h=Height,pad=16,left=w<640?170:208;title.SetBounds(0,0,Math.Max(220,w-155),42);manage.SetBounds(w-145,5,145,38);modelLine.SetBounds(0,48,w,32);create.SetBounds(0,87,left,40);folder.SetBounds(w-145,87,145,40);details.SetBounds(left+14,87,Math.Min(110,Math.Max(70,w-left-175)),40);list.SetBounds(0,140,left,Math.Max(180,h-148));detail.SetBounds(left+14,140,Math.Max(230,w-left-14),Math.Max(280,h-148));
   int d=detail.Width;bool compact=detail.Height<420;runTitle.SetBounds(pad,10,d-pad*2,compact?28:42);state.SetBounds(pad,compact?42:64,d-pad*2,24);progress.SetBounds(pad,compact?76:100,d-pad*2,7);counts.SetBounds(pad,compact?92:118,d-pad*2,40);eta.SetBounds(pad,compact?136:166,d-pad*2,compact?28:36);scope.Visible=!compact;scope.SetBounds(pad,compact?174:215,d-pad*2,compact?24:64);
-  int actions=Math.Max(compact?170:295,detail.Height-122),bw=(d-pad*2-10)/2;start.SetBounds(pad,actions,bw,32);editor.SetBounds(start.Right+10,actions,bw,32);retry.SetBounds(pad,actions+38,bw,32);remove.SetBounds(retry.Right+10,retry.Top,bw,32);use.SetBounds(pad,actions+77,d-pad*2,30);explanation.Visible=false;empty.SetBounds(0,175,w,110);
+  int actions=Math.Max(compact?170:295,detail.Height-122),bw=(d-pad*2-10)/2;start.SetBounds(pad,actions,bw,32);editor.SetBounds(start.Right+10,actions,bw,32);retry.SetBounds(pad,actions+38,bw,32);remove.SetBounds(retry.Right+10,retry.Top,bw,32);use.SetBounds(pad,actions+77,d-pad*2,30);explanation.Visible=false;PositionHint();
 
+ }
+ void PositionHint(){
+  int left=list.Items.Count==0?0:detail.Left;
+  empty.SetBounds(left,detail.Top+16,Math.Max(1,Width-left),Math.Max(64,detail.Height-24));
  }
  void DrawRun(object sender,DrawItemEventArgs e){if(e.Index<0||e.Index>=list.Items.Count)return;var run=list.Items[e.Index] as LocalRun;if(run==null)return;bool active=(e.State&DrawItemState.Selected)!=0;using(var brush=new SolidBrush(active?LauncherPaint.Blend(card,accent,.22):card))e.Graphics.FillRectangle(brush,e.Bounds);var r=e.Bounds;r.Inflate(-12,-6);using(var bold=new Font(Font,FontStyle.Bold))LauncherLanguage.DrawText(e.Graphics,run.Name,bold,new Rectangle(r.X,r.Y,r.Width,24),paper,TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);LauncherLanguage.DrawText(e.Graphics,run.State+" · "+run.Done.ToString("N0")+" / "+run.Total.ToString("N0"),Font,new Rectangle(r.X,r.Y+28,r.Width,22),muted,TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);}
  public void RefreshState(){
@@ -51,14 +55,23 @@ public class LocalTranslationPage:UserControl {
  void RefreshCore(){
   var p=selected();string game=p==null?"":LocalTranslation.GameKey(p.Root),id=Current==null?null:Current.Id;int unavailable=0;
   var rows=p==null?new List<LocalRun>():LocalTranslation.Runs(p.Root,out unavailable);
-  string stamp=game+string.Join("|",rows.Select(x=>x.Id+":"+x.Updated+":"+x.State+":"+x.Done+":"+x.Failed));
+  string stamp=game+":"+unavailable+":"+string.Join("|",rows.Select(x=>x.Id+":"+x.Updated+":"+x.State+":"+x.Done+":"+x.Failed));
   if(stamp!=listStamp){updating=true;try{list.Items.Clear();list.Items.AddRange(rows.Cast<object>().ToArray());list.SelectedItem=rows.FirstOrDefault(x=>x.Id==id)??(unavailable>0&&game==lastGame&&id!=null?null:rows.FirstOrDefault());}finally{updating=false;}listStamp=stamp;}
   lastGame=game;create.Enabled=p!=null&&!working;modelLine.Text=string.Join("   ·   ",LocalTranslation.Models.Select(x=>x.Id+": "+(LocalTranslation.ModelInstalled(x.Id)?"installed":LocalTranslation.InstallStatus(x.Id).State??"not installed")));
   if(unavailable>0)modelLine.Text+="  ·  "+LauncherLanguage.T("Unavailable runs")+"  "+unavailable;
   RefreshDetail();
  }
  void RefreshDetail(){
-  var run=Current;bool present=run!=null;detail.Visible=present;details.Visible=present;empty.Visible=!present;list.Visible=selected()!=null;empty.Text=selected()==null?"Choose an installed game from your library.\r\nLocal translation does not require a curated English pack.":"No local runs yet.\r\nInstall a model, then choose a language and text categories.";if(!present)return;
+  var run=Current;bool present=run!=null;detail.Visible=present;details.Visible=present;empty.Visible=!present;
+  list.Visible=list.Items.Count>0;
+  if(!present){
+   PositionHint();
+   empty.Text=selected()==null?"Choose an installed game from your library.\r\nLocal translation does not require a curated English pack.":
+    list.Items.Count>0?"Select a translation run.":
+    LocalTranslation.Models.Any(m=>LocalTranslation.ModelInstalled(m.Id))?"Choose New run to select a language and text categories.":
+    "No local runs yet.\r\nInstall a model, then choose a language and text categories.";
+   return;
+  }
   runTitle.Text=run.Name;state.Text=run.State+(run.State=="Running"&&run.Seconds>0?" · "+(Math.Max(0,run.Done-run.Reused)*60/run.Seconds).ToString("0.0")+" entries/min":"");progress.Value=run.Total==0?0:(int)Math.Min(100,100L*((long)run.Done+run.Failed+run.Deferred)/run.Total);counts.Text=run.Done.ToString("N0")+" completed / "+run.Total.ToString("N0")+" selected\r\n"+run.Failed.ToString("N0")+" failed · "+run.Deferred.ToString("N0")+" deferred · "+run.Excluded.ToString("N0")+" excluded";
   var options=LocalTranslation.Options(run);double rate=run.RecentRate;int remaining=Math.Max(0,run.Total-run.Done-run.Failed-run.Deferred);eta.Text=(run.Total>0?progress.Value+"% · ":"")+(remaining==0?"Selected queue finished":rate>0?"~"+TimeSpan.FromMinutes(remaining/rate).ToString(@"d\d\ h\h\ m\m")+" remaining":"Estimating remaining time…")+"\r\n"+(options.Backend??"cpu").ToUpperInvariant()+(string.IsNullOrEmpty(options.Device)?" · automatic device":" · "+options.Device);
   scope.AutoEllipsis=true;scope.Text=LocalLanguages.All[run.Language]+" · PLaMo "+run.Model+"\r\n"+string.Join(", ",options.Scope)+"\r\n"+(string.IsNullOrEmpty(run.Error)?"Uncached and excluded text stays original.":run.Error);

@@ -1,8 +1,8 @@
-Latest supported Three-in-One game: Ver1.081. Launcher 1.0.51.
+Latest supported Three-in-One game: Ver1.081. Launcher 1.0.52.
 GoRPG 1.23 + the 1.081 creator bundle supports direct installation. Combine exact originals or upgrade directly from a supported Three-in-One 3.3.5 profile and carry saves forward.
 The Help tab includes the 1.08/1.081 creator notes and the latest launcher changes.
 
-CELESPHONIA MOD LIBRARY — LAUNCHER 1.0.51
+CELESPHONIA MOD LIBRARY — LAUNCHER 1.0.52
 
 Choose Game saves or Control session saves on the Saves tab. Control saves
 become available after the first control session. Copy uses the same save

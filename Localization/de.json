@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ Dieses Ziel ist bereits installiert — direkt in Dateien umschalten",
     "✓ Verified clean GoRPG base: ": "✓ Geprüfte saubere GoRPG-Basis: ",
     "✓ Verified clean GoRPG base: {0}": "✓ Geprüfte reine GoRPG-Basis: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — Lokale Übersetzung einrichten",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "Die Liste erscheint erst mit dem ersten Auftrag. Die Anleitung bleibt sichtbar.",
+    "Select a translation run.": "Wähle einen Übersetzungsauftrag aus.",
+    "Choose New run to select a language and text categories.": "Wähle „Neuer Auftrag“, um Sprache und Textkategorien festzulegen.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "Wählen Sie zuerst eine Version aus. Backup-, Wiederherstellungs- und Kopiervorgänge anwenden Sie anschließend nur auf die Speicherungen dieses Spiels.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0}-Backup-Ordner mit Zeitstempel{1} verfügbar · {2}\r\nBackup erstellt eine Kopie; Restore und Copy bewahren zunächst die vorherigen Speicherungen des Ziels."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }

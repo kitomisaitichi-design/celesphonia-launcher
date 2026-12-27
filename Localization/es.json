@@ -2837,7 +2837,13 @@
     "✓ This target is already installed — switch directly in Files": "✓ Este objetivo ya está instalado — cambia directamente en Archivos",
     "✓ Verified clean GoRPG base: ": "✓ Base de GoRPG limpia y verificada: ",
     "✓ Verified clean GoRPG base: {0}": "✓ Base de GoRPG limpia y verificada: {0}",
-    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002"
+    "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002": "魔法少女苍蓝星1.23gorpg汉.7z.001 + .002",
+    "## 1.0.52 — Local TL setup": "## 1.0.52 — Configuración de la traducción local",
+    "The run list stays hidden until you have a run. Setup instructions remain visible.": "La lista se oculta hasta que haya una tarea. Las instrucciones siguen visibles.",
+    "Select a translation run.": "Selecciona una tarea de traducción.",
+    "Choose New run to select a language and text categories.": "Elige Nueva tarea para seleccionar el idioma y las categorías de texto.",
+    "Choose a version first. Backup, restore, and copy actions then apply only to that game's saves.": "Elige primero una versión. Realiza las acciones de copia de seguridad, restauración y copia, y luego aplícalas únicamente en los guardios de ese juego.",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves.": "{0} carpeta de copia de seguridad con tiempo de actividad{1} disponible · {2}\r\nBackup crea una copia; Restore and Copy preserva primero las guardias anteriores del destino."
   },
   "Templates": [
     "\nEnglish localization of this text: {0}",
@@ -3199,6 +3205,7 @@
     "You're running the newest launcher version available from {0}.\r\nLatest supported game/mod release: {1}. Game releases are independent of launcher updates.",
     "ZIP contains a linked file: {0}",
     "ZIP entries collide on Windows: {0}",
-    "ZIP entry changed: {0}"
+    "ZIP entry changed: {0}",
+    "{0} timestamped backup folder{1} available · {2}\r\nBackup creates a copy; Restore and Copy first preserve the destination's prior saves."
   ]
 }
