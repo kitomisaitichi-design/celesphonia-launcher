@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "version": "1.0.51",
+  "sha256": "225cfa3f3817599135f682f7b91a798cf5f3a769aaa25801dc515d83ac40058f",
+  "launcherHash": "13a1098f70cdd5f98bc26ec00bef58a70351cd90755521a58357a4b06feed2b5",
+  "checks": [
+    "launcher-ui-review",
+    "launcher-first-run-review",
+    "test-launcher-update",
+    "test-launcher-defaults",
+    "test-launcher-apply",
+    "menu-test",
+    "local-resume",
+    "placeholder-guards",
+    "FreshOriginalProof",
+    "ModelSafetyProof",
+    "RunListFixture",
+    "NotesReaderSmoke",
+    "RecoveryFixture"
+  ],
+  "extractedCases": {
+    "three-in-one-3-3-5-v1-081": 6,
+    "maple-1-7-2": 6
+  }
+}
